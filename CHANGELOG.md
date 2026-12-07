@@ -5,6 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Bundled suggestions now follow omo 5.1.101, updating Native `unspecified-low` (and
+  `omo-native-qa-executor`) recommendations from `qwen3.8-max-preview` to `qwen3.8-max`.
+
 ## [0.8.5] — 2026-11-23
 
 ### Changed
