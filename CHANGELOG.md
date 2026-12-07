@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.8.6] — 2026-12-07
+
 ### Changed
 
 - Bundled suggestions now follow omo 5.1.101, updating Native `unspecified-low` (and
