@@ -10,6 +10,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Bundled suggestions now follow omo 5.1.101, updating Native `unspecified-low` (and
   `omo-native-qa-executor`) recommendations from `qwen3.8-max-preview` to `qwen3.8-max`.
 
+### Fixed
+
+- When omo splits one model across provider-specific chain rungs with different variants
+  (such as `qwen-token-plan` vs `alibaba-token-plan` or `openai` vs `github-copilot`),
+  each listed provider now receives its own rung's variant instead of inheriting the first
+  rung's variant; unlisted providers keep matching the highest-priority rung.
+
 ## [0.8.5] — 2026-11-23
 
 ### Changed
