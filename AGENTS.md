@@ -193,9 +193,10 @@ before changing any public signature or shared shape.
   + CONTRACTS.md before non-trivial changes; skim GLOSSARY.md when a term is ambiguous.
 - **CHANGELOG: check `[Unreleased]` before every push.** This is the upkeep rule that actually gets
   skipped — twice now the tag has shipped and user-visible fixes have sat on `main` with an empty
-  `[Unreleased]`, to be reconstructed from `git log` later under time pressure. Nothing enforces it;
-  CI doesn't check it and the release workflow publishes an **empty** body, so the file is the only
-  record. Before you push, run:
+  `[Unreleased]`, to be reconstructed from `git log` later under time pressure. `CI` doesn't check
+  `[Unreleased]` on PRs, and `release.yml` extracts the `## [X.Y.Z]` section from `CHANGELOG.md`
+  for the GitHub Release body (failing the release build if it is missing or empty). Before you push,
+  run:
 
   ```sh
   git log --oneline "$(git describe --tags --abbrev=0)"..HEAD    # what's unreleased
