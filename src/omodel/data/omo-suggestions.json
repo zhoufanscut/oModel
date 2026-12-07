@@ -1,8 +1,8 @@
 {
   "meta": {
-    "omoVersion": "5.1.81",
-    "omoCommit": "5835a98e88438f28a8ae0ee18039fad4d5fd415b",
-    "generatedAt": "2026-11-23T06:18:15.644Z"
+    "omoVersion": "5.1.101",
+    "omoCommit": "f266518aa656bc0cd2ba5bf1bcfa2a673f36d94e",
+    "generatedAt": "2026-12-07T06:18:12.277Z"
   },
   "agents": {
     "sisyphus": {
@@ -1735,11 +1735,17 @@
           {
             "providers": [
               "qwen-token-plan",
+              "qwen-token-plan-cn"
+            ],
+            "model": "qwen3.8-max",
+            "variant": "xhigh"
+          },
+          {
+            "providers": [
               "alibaba-token-plan",
-              "qwen-token-plan-cn",
               "alibaba-token-plan-cn"
             ],
-            "model": "qwen3.8-max-preview",
+            "model": "qwen3.8-max",
             "variant": "high"
           },
           {
@@ -2130,11 +2136,17 @@
           {
             "providers": [
               "qwen-token-plan",
+              "qwen-token-plan-cn"
+            ],
+            "model": "qwen3.8-max",
+            "variant": "xhigh"
+          },
+          {
+            "providers": [
               "alibaba-token-plan",
-              "qwen-token-plan-cn",
               "alibaba-token-plan-cn"
             ],
-            "model": "qwen3.8-max-preview",
+            "model": "qwen3.8-max",
             "variant": "high"
           },
           {

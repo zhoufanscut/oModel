@@ -326,7 +326,8 @@ class TestRealDataIntegration:
             assert all(r["source"] == "omo" for r in rows), f"{target}: non-omo source"
 
     def test_dedicated_precedes_gateway_for_every_real_row(self, resolver, sugg):
-        """Wherever one model is served by both a dedicated provider and a gateway, the
+        """Wherever one model is served by both a dedicated provider and a gateway within a
+        rung (or across split rungs where dedicated providers sit in the earlier rung), the
         dedicated row precedes the gateway row — the ordering rule, checked against whatever
         omo currently recommends rather than against a hardcoded pair."""
         for target in [f"agent:{a}" for a in sugg.agents]:
@@ -1089,3 +1090,166 @@ class TestModeBuildWithoutASharedFamilyIsHidden:
         res = Resolver.build(_make_catalog(["p/kimi-k3-thinking"]), sugg)
         assert _fill(res, "kimi-k3") is None
         assert res._same_line_match("kimi-k3") is None
+
+
+class TestProviderSplitRungs:
+    """When a chain splits one model across provider-specific rungs with different variants,
+    a provider not listed in an earlier rung but explicitly listed in a later rung for the
+    same canonical model is deferred to that later rung; unlisted providers still match the
+    highest-priority rung (DESIGN §resolve.py)."""
+
+    def test_split_rungs_give_each_listed_provider_its_own_variant(self, sugg):
+        """Both providers connected: each receives the variant from the rung that names it."""
+        res = Resolver.build(_make_catalog([
+            "alibaba-token-plan/qwen3.8-max",
+            "qwen-token-plan/qwen3.8-max",
+        ]), sugg)
+        synth = {
+            "variant": "",
+            "fallbackChain": [
+                {"providers": ["qwen-token-plan", "qwen-token-plan-cn"], "model": "qwen3.8-max", "variant": "xhigh"},
+                {"providers": ["alibaba-token-plan", "alibaba-token-plan-cn"], "model": "qwen3.8-max", "variant": "high"},
+            ],
+        }
+        with patch.object(res, "_requirement_for", return_value=synth):
+            rows = res.candidates("cat:unspecified-low")
+        assert [(r["provider"], r["model"], r["variant"]) for r in rows] == [
+            ("qwen-token-plan", "qwen3.8-max", "xhigh"),
+            ("alibaba-token-plan", "qwen3.8-max", "high"),
+        ]
+        assert rows[0]["entry"] is synth["fallbackChain"][0]
+        assert rows[1]["entry"] is synth["fallbackChain"][1]
+
+    def test_only_later_rung_provider_connected_still_gets_its_variant(self, sugg):
+        """With only the second rung's provider connected, rung 1 defers it to rung 2."""
+        res = Resolver.build(_make_catalog(["alibaba-token-plan/qwen3.8-max"]), sugg)
+        synth = {
+            "variant": "",
+            "fallbackChain": [
+                {"providers": ["qwen-token-plan"], "model": "qwen3.8-max", "variant": "xhigh"},
+                {"providers": ["alibaba-token-plan"], "model": "qwen3.8-max", "variant": "high"},
+            ],
+        }
+        with patch.object(res, "_requirement_for", return_value=synth):
+            rows = res.candidates("cat:unspecified-low")
+        assert [(r["provider"], r["model"], r["variant"]) for r in rows] == [
+            ("alibaba-token-plan", "qwen3.8-max", "high"),
+        ]
+
+    def test_unlisted_provider_still_matches_first_rung(self, sugg):
+        """A custom/aggregator provider named in neither rung is never deferred."""
+        res = Resolver.build(_make_catalog([
+            "openrouter/qwen3.8-max",
+            "openrouter/gpt-5.5",
+            "alibaba-token-plan/qwen3.8-max",
+        ]), sugg)
+        synth = {
+            "variant": "",
+            "fallbackChain": [
+                {"providers": ["qwen-token-plan"], "model": "qwen3.8-max", "variant": "xhigh"},
+                {"providers": ["alibaba-token-plan"], "model": "qwen3.8-max", "variant": "high"},
+            ],
+        }
+        with patch.object(res, "_requirement_for", return_value=synth):
+            rows = res.candidates("cat:unspecified-low")
+        assert [(r["provider"], r["model"], r["variant"]) for r in rows] == [
+            ("openrouter", "qwen3.8-max", "xhigh"),
+            ("alibaba-token-plan", "qwen3.8-max", "high"),
+        ]
+
+    def test_multi_rung_chain_with_overlapping_and_deferred_providers(self, sugg):
+        """Shape of momus / plan-reviewer: openai in rungs 0 and 2 keeps rung 0 (xhigh);
+        github-copilot defers to rung 1 (high); opencode defers past both to rung 2 (high)."""
+        res = Resolver.build(_make_catalog([
+            "openai/gpt-6-astra",
+            "github-copilot/gpt-6-astra",
+            "github-copilot/claude-sonnet-4-6",
+            "opencode/gpt-6-astra",
+            "opencode/claude-sonnet-4-6",
+        ]), sugg)
+        synth = {
+            "variant": "",
+            "fallbackChain": [
+                {"providers": ["openai", "chatgpt-subscription"], "model": "gpt-6-astra", "variant": "xhigh"},
+                {"providers": ["github-copilot"], "model": "gpt-6-astra", "variant": "high"},
+                {"providers": ["openai", "chatgpt-subscription", "opencode"], "model": "gpt-6-astra", "variant": "high"},
+            ],
+        }
+        with patch.object(res, "_requirement_for", return_value=synth):
+            rows = res.candidates("agent:momus")
+        assert [(r["provider"], r["model"], r["variant"]) for r in rows] == [
+            ("openai", "gpt-6-astra", "xhigh"),
+            ("github-copilot", "gpt-6-astra", "high"),
+            ("opencode", "gpt-6-astra", "high"),
+        ]
+
+    def test_same_line_substitute_also_defers_to_named_provider_rung(self, sugg):
+        """When the chain model is missing and a newer same-line model fills it, the
+        provider-specific deferral still routes the substitute to its named rung."""
+        res = Resolver.build(_make_catalog(["alibaba-token-plan/qwen3.9-max"]), sugg)
+        synth = {
+            "variant": "",
+            "fallbackChain": [
+                {"providers": ["qwen-token-plan"], "model": "qwen3.8-max", "variant": "xhigh"},
+                {"providers": ["alibaba-token-plan"], "model": "qwen3.8-max", "variant": "high"},
+            ],
+        }
+        with patch.object(res, "_requirement_for", return_value=synth):
+            rows = res.candidates("cat:unspecified-low")
+        assert [(r["provider"], r["model"], r["variant"], r["substitute_for"]) for r in rows] == [
+            ("alibaba-token-plan", "qwen3.9-max", "high", "qwen3.8-max"),
+        ]
+
+    def test_canonical_and_dot_hyphen_spelling_matches_across_split_rungs(self, sugg):
+        """Later-provider lookup uses canonical normalized ids (dot/hyphen and aliases)."""
+        res = Resolver.build(_make_catalog(["alibaba-token-plan/qwen3.8-max"]), sugg)
+        synth = {
+            "variant": "",
+            "fallbackChain": [
+                {"providers": ["qwen-token-plan"], "model": "qwen3.8-max", "variant": "xhigh"},
+                {"providers": ["alibaba-token-plan"], "model": "qwen3-8-max", "variant": "high"},
+            ],
+        }
+        with patch.object(res, "_requirement_for", return_value=synth):
+            rows = res.candidates("cat:unspecified-low")
+        assert [(r["provider"], r["model"], r["variant"]) for r in rows] == [
+            ("alibaba-token-plan", "qwen3.8-max", "high"),
+        ]
+
+        # Alias branch (_OMO_MODEL_ALIASES: k2p5 → kimi-k2.5) across split rungs.
+        res_alias = Resolver.build(_make_catalog(["moonshotai-cn/kimi-k2.5"]), sugg)
+        synth_alias = {
+            "variant": "",
+            "fallbackChain": [
+                {"providers": ["opencode"], "model": "k2p5", "variant": "max"},
+                {"providers": ["moonshotai-cn"], "model": "kimi-k2.5", "variant": "high"},
+            ],
+        }
+        with patch.object(res_alias, "_requirement_for", return_value=synth_alias):
+            alias_rows = res_alias.candidates("agent:sisyphus")
+        assert [(r["provider"], r["model"], r["variant"]) for r in alias_rows] == [
+            ("moonshotai-cn", "kimi-k2.5", "high"),
+        ]
+
+    def test_deferred_rung_uses_its_own_variant_for_warn_check(self, sugg):
+        """`_variant_warn` runs against the deferred rung's variant, so a provider that
+        accepts `high` but not `xhigh` renders clean instead of warning from rung 0."""
+        seed_verbose("qwen-token-plan", {"qwen3.8-max": ["low", "medium", "xhigh"]})
+        seed_verbose("alibaba-token-plan", {"qwen3.8-max": ["low", "medium", "high"]})
+        res = Resolver.build(_make_catalog([
+            "qwen-token-plan/qwen3.8-max",
+            "alibaba-token-plan/qwen3.8-max",
+        ]), sugg)
+        synth = {
+            "variant": "",
+            "fallbackChain": [
+                {"providers": ["qwen-token-plan"], "model": "qwen3.8-max", "variant": "xhigh"},
+                {"providers": ["alibaba-token-plan"], "model": "qwen3.8-max", "variant": "high"},
+            ],
+        }
+        with patch.object(res, "_requirement_for", return_value=synth):
+            rows = res.candidates("cat:unspecified-low")
+        assert [(r["provider"], r["variant"], r["warn"]) for r in rows] == [
+            ("qwen-token-plan", "xhigh", []),
+            ("alibaba-token-plan", "high", []),
+        ]

@@ -809,7 +809,7 @@ In summary:
   before `kimi`, `claude-opus` before `claude-non-opus`.)
 - **Entry shape retained:** each `fallbackChain` item keeps `{providers[], model, variant?, …}` — the
   `providers` array (omo's per-model preference order) is **kept** for the gateway tie-break in
-  `resolve_prefix`.
+  `resolve_prefix` and for provider-split rung deferral in `candidates()`.
 - **`FAMILY_VENDOR` — hardcoded dict in `suggestions.py` (NOT from omo; omo has no such table).** The
   complete family → vendor map used by `vendors_served`. The authoritative table is the
   `FAMILY_VENDOR` dict in `src/omodel/suggestions.py` — read it there; not duplicated here (it drifts).
@@ -887,7 +887,12 @@ In summary:
   it again before `_fills_by_provider` (which expects an omo-style id) and still emits the real id.
   Each resolved model **expands to one row per serving provider** (dedicated-first,
   `_fills_by_provider`); rows are then **deduped by resolved `provider/model`** (higher-priority
-  entry/provider wins). **Variant precedence:** entry `variant` → requirement top-level
+  entry/provider wins), except when a chain splits one model across provider-specific rungs (for
+  example `xhigh` on `qwen-token-plan` / `openai` and `high` on `alibaba-token-plan` /
+  `github-copilot`): a provider absent from the current entry's `providers` list but explicitly
+  named in a later entry for the same canonical model is deferred to that later entry so it keeps
+  its provider-specific variant, while unlisted providers (`openrouter`, custom proxies) still
+  match the highest-priority entry as before. **Variant precedence:** entry `variant` → requirement top-level
   `variant` → **none** (the family registry only *validates* variants — designates no default — so an
   unspecified variant stays unset; set one via `v`). (Top-level requirement `variant` is presently
   **always empty** in omo, so exercise that tier with a *synthetic* fixture, not a real ID.) Last row

@@ -261,7 +261,11 @@ class Resolver:
         first-seen within each tier — see _fills_by_provider), each with THAT provider's own
         spelling of the id. So a model served by both a dedicated provider and an aggregator
         shows TWO rows (e.g. openai/gpt-5.5 then opencode/gpt-5.5) and you pick whichever.
-        Rows are deduped by resolved 'provider/model' (higher-priority entry/provider wins).
+        Rows are deduped by resolved 'provider/model' (higher-priority entry/provider wins,
+        except when a chain splits one model across provider-specific entries: a provider not
+        in the current entry's `providers` list that IS named by a later entry for the same
+        canonical model is deferred to that later entry so it gets its own variant; unlisted
+        providers still match the first entry).
         Every row is source 'omo'; warn ⊆ {'variant'}. Does NOT append `+ add model…`.
         `target` is a §Data-contracts id: 'agent:<n>' | 'agent:<n>.ultrawork' |
         'agent:<n>.compaction' | 'cat:<n>' | 'main' (native only)."""
@@ -282,10 +286,29 @@ class Resolver:
                     m for _, m in self._fills_by_provider(self._canonical_omo_id(e["model"]))
                 )
 
+        # For each chain index, collect providers named by any LATER entry for the same
+        # canonical model. When a chain splits one model across provider-specific rungs (e.g.
+        # `xhigh` on openai / qwen-token-plan, `high` on github-copilot / alibaba-token-plan),
+        # a provider absent from the current entry's `providers` list but explicitly named by
+        # a later entry for that model is deferred to that later entry so it receives its own
+        # variant. Unlisted providers (openrouter, custom proxies) are never deferred and still
+        # match the highest-priority entry as before.
+        later_providers: list[set[str]] = [set() for _ in fallback_chain]
+        seen_by_model: dict[str, set[str]] = {}
+        for i in range(len(fallback_chain) - 1, -1, -1):
+            raw_model = fallback_chain[i].get("model", "")
+            if not raw_model:
+                continue
+            norm = normalize_model_id(self._canonical_omo_id(raw_model))
+            later_providers[i] = set(seen_by_model.get(norm, ()))
+            seen_by_model.setdefault(norm, set()).update(
+                fallback_chain[i].get("providers") or ()
+            )
+
         rows: list = []
         seen_keys: set = set()  # resolved 'provider/model' — dedup within the chain
 
-        for entry in fallback_chain:
+        for idx, entry in enumerate(fallback_chain):
             model_id = self._canonical_omo_id(entry.get("model", ""))
             if not model_id:
                 continue
@@ -319,10 +342,14 @@ class Resolver:
 
             # One row per serving provider, dedicated (single-vendor) before aggregator
             # (gateway). You pick the prefix by choosing the row — no `p` cycling.
+            # Defer any provider not named here when a later entry for the same model names it.
             # warn (variant only; unavailable entries are skipped, never shown) is computed
             # per-(provider, model) by _variant_warn: opencode --verbose is the truth source,
             # the heuristic family.variants only a fallback.
+            deferred = later_providers[idx] - set(entry.get("providers") or ())
             for provider, model in fills:
+                if provider in deferred:
+                    continue
                 key = f"{provider}/{model}"
                 if key in seen_keys:
                     continue
