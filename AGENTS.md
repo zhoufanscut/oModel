@@ -210,6 +210,11 @@ before changing any public signature or shared shape.
   describing the symptom the user hit over the mechanism you changed. Keep the tone plain — see the
   existing entries. **`## [Unreleased]` stays as a heading even when empty**; never fold a released
   section into it (a bad edit did exactly that, hiding a whole shipped release).
+- **Minor/major release notes require user confirmation.** For patch releases (`0.8.x` → `0.8.(x+1)`),
+  the `CHANGELOG.md` section extracted automatically by `release.yml` is enough. Before bumping a
+  **minor or major** version (e.g. `0.8.x` → `0.9.0` or `1.0.0` → `2.0.0`), confirm with the user
+  whether to write dedicated release notes (summary/highlights) for the GitHub Release instead of
+  relying solely on the auto-extracted `CHANGELOG.md` body.
 - **Python floor is 3.11** (CI matrix 3.11–3.14; `requires-python` drives ruff's target, so the
   `UP` rules follow it). Every module starts with `from __future__ import annotations`. The floor
   was 3.9 until 0.7.0 and its workarounds are gone (the `SIM117` ignore, the pilot-test
