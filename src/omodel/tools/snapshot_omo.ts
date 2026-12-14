@@ -71,15 +71,26 @@ const native = await (async () => {
     const categories = Object.fromEntries(
       Object.entries(CATEGORY_FALLBACK_CHAINS).map(([k, v]) => [k, { fallbackChain: chainOut(v as any[]) }]),
     );
+    const applyVariant = (chain: any[], variant?: string) =>
+      variant ? chain.map((e: any) => ({ ...e, variant })) : chain;
     // The ulw reviewer agents carry no chain of their own: they resolve through the categories on
     // their definition, in order (senpi-task resolve-agent-categories.ts). Their suggestion is
-    // those categories' chains, concatenated.
+    // those categories' chains, concatenated. An agent definition's own `reasoningEffort` /
+    // `variant` overrides every rung's variant in both paths (resolve-agent.ts configuredTuning),
+    // so stamp it onto the extracted rungs and record it as `variant` on the agent entry.
     const agents = Object.fromEntries(BUILTIN_AGENT_DEFAULTS.map((def: any) => {
-      if (AGENT_FALLBACK_CHAINS[def.name]) return [def.name, { fallbackChain: chainOut(AGENT_FALLBACK_CHAINS[def.name]) }];
+      const override: string | undefined = def.reasoningEffort || def.variant || undefined;
+      if (AGENT_FALLBACK_CHAINS[def.name]) {
+        return [def.name, {
+          fallbackChain: applyVariant(chainOut(AGENT_FALLBACK_CHAINS[def.name]), override),
+          ...(override ? { variant: override } : {}),
+        }];
+      }
       const via: string[] = def.categories ?? [];
       return [def.name, {
-        fallbackChain: via.flatMap((c) => (categories[c] as any)?.fallbackChain ?? []),
+        fallbackChain: applyVariant(via.flatMap((c) => (categories[c] as any)?.fallbackChain ?? []), override),
         viaCategories: via,
+        ...(override ? { variant: override } : {}),
       }];
     }));
     // The MAIN session model has no chain of its own: omo-senpi's model profiles ("lanes") are

@@ -813,16 +813,17 @@ def _run_cli(argv) -> int:
 
 
 class TestCliOnAUnifiedConfig:
-    def test_set_on_a_retired_category_names_its_replacement(self, tmp_path, capsys):
-        """`cat:deep` is gone in omo 5.0; an agent following an old guide is told the new key
-        instead of just `unknown_target`."""
+    @pytest.mark.parametrize("retired", ["cat:deep-low", "cat:deep-high"])
+    def test_set_on_a_retired_category_names_its_replacement(self, tmp_path, capsys, retired):
+        """`cat:deep-low` and `cat:deep-high` collapsed back to `cat:deep` in omo 5.1.111; an
+        agent following an old guide is told the new key instead of just `unknown_target`."""
         path = tmp_path / "omo.jsonc"
         _write(path, CLI_UNIFIED)
-        assert _run_cli(["--config", str(path), "set", "cat:deep", "openai/gpt-5.5",
+        assert _run_cli(["--config", str(path), "set", retired, "openai/gpt-5.5",
                          "--json"]) == cli.EXIT_REJECTED
         out = json.loads(capsys.readouterr().out)
         assert out["error"] == "unknown_target"
-        assert "cat:deep-low" in out["message"]
+        assert "cat:deep" in out["message"]
 
     def test_show_reports_the_scope(self, tmp_path, capsys):
         for text, name, expected in ((UNIFIED, "omo.jsonc", "opencode"),
@@ -842,7 +843,7 @@ class TestCliOnAUnifiedConfig:
             "agent:sisyphus": {"model": "opencode/claude-opus-4-7", "variant": "thinking"},
             "agent:sisyphus.ultrawork": {"model": "opencode/gpt-5.5", "variant": "high"},
             "agent:sisyphus.compaction": {"model": "opencode/gpt-5.5", "variant": "high"},
-            "cat:deep-low": {"model": "openai/gpt-5.5", "variant": "medium"},
+            "cat:deep": {"model": "openai/gpt-5.5", "variant": "medium"},
         })
         with patch("sys.stdin", io.StringIO(payload)):
             assert _run_cli(["--config", str(path), "apply", "--json"]) == 0
@@ -854,7 +855,7 @@ class TestCliOnAUnifiedConfig:
         assert agent["reasoning"] == "thinking" and "variant" not in agent
         assert agent["ultrawork"]["variant"] == "high" and "reasoning" not in agent["ultrawork"]
         assert agent["compaction"]["variant"] == "high"
-        assert reloaded[config_io.OPENCODE_BLOCK]["categories"]["deep-low"]["reasoning"] == "medium"
+        assert reloaded[config_io.OPENCODE_BLOCK]["categories"]["deep"]["reasoning"] == "medium"
         assert "// survive me" in _read(path)
         assert len(os.listdir(tmp_path / ".backup")) == 2  # the pinned original + one snapshot
 

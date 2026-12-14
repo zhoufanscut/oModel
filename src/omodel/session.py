@@ -60,12 +60,17 @@ GPT_ONLY_AGENTS = frozenset({"hephaestus"})
 # `compaction` is valid on every agent. Hard-coded agent key, like `GPT_ONLY_AGENTS`, not a data field.
 ULTRAWORK_AGENTS = frozenset({"sisyphus"})
 
-# Retired category keys and the key omo reads them as. omo 5.0 split `deep` into `deep-low` (the
-# default lane) and `deep-high` (the escalation lane), and canonicalizes a `deep` key to `deep-low`
-# on load, dropping it when `deep-low` is also set (`omo-config-core/src/schema/
-# legacy-category-names.ts`). We mirror that, so a config or preset written before 5.0 lands on
-# the target omo actually runs instead of vanishing as an unknown one.
-LEGACY_CATEGORY_ALIASES = {"deep": "deep-low"}
+# Retired category keys and the key omo reads them as. omo 5.0 had split `deep` into `deep-low`
+# and `deep-high`, and omo 5.1.111 (#16620 / PR #16627) collapsed both back into one `deep`
+# category. Either legacy spelling canonicalizes to `deep` on load — an explicit `deep` always
+# wins, and when both split keys appear without `deep`, the first in document order wins and the
+# later one is dropped (`omo-config-core/src/schema/legacy-category-names.ts`). We mirror that, so
+# a config or preset naming `deep-low` or `deep-high` lands on the target omo actually runs
+# instead of vanishing as an unknown one.
+LEGACY_CATEGORY_ALIASES = {
+    "deep-low": "deep",
+    "deep-high": "deep",
+}
 
 # OmO Native's main-session model: a target of its own, stored in omo's settings.json/state.json
 # rather than the config (`main_model.py`, DESIGN §Main model). Native only.
@@ -175,14 +180,16 @@ def coerce_dict(parent: dict, key: str) -> dict:
 
 def canonicalize_categories(categories) -> bool:
     """Rename every `LEGACY_CATEGORY_ALIASES` key in a `categories` map to its current name, IN
-    PLACE, keeping key order. When the new name is already set the legacy entry is dropped, not
-    merged — omo's rule. Returns True if anything changed; a non-dict is left alone."""
+    PLACE, keeping key order. Matches omo's `canonicalizeLegacyCategoryNames`: an explicit
+    canonical key always wins; when multiple legacy keys map to the same canonical name without
+    an explicit one, the first in document order wins and later ones are dropped, never merged.
+    Returns True if anything changed; a non-dict is left alone."""
     if not isinstance(categories, dict) or not any(k in categories for k in LEGACY_CATEGORY_ALIASES):
         return False
     renamed = {}
     for name, node in categories.items():
         canonical = LEGACY_CATEGORY_ALIASES.get(name, name)
-        if canonical != name and canonical in categories:
+        if canonical != name and (canonical in categories or canonical in renamed):
             continue
         renamed[canonical] = node
     categories.clear()
@@ -246,7 +253,7 @@ def gpt_only(target: str) -> bool:
 
 def target_label(target: str) -> str:
     """Short human name for a target id: 'agent:sisyphus' → 'sisyphus',
-    'agent:sisyphus.ultrawork' → 'sisyphus.ultrawork', 'cat:deep-low' → 'deep-low'."""
+    'agent:sisyphus.ultrawork' → 'sisyphus.ultrawork', 'cat:deep' → 'deep'."""
     for prefix in ("agent:", "cat:"):
         if target.startswith(prefix):
             return target[len(prefix):]
@@ -315,8 +322,9 @@ class Session:
     saved_main_fp: str = field(init=False, default="")
 
     def __post_init__(self) -> None:
-        # A pre-5.0 `deep` is read as `deep-low`, as omo reads it. Before the baseline, so the
-        # rename alone never reads as unsaved (omo migrates the file itself on its next start).
+        # Retired `deep-low` / `deep-high` are read as `deep`, as omo reads them. Before the
+        # baseline, so the rename alone never reads as unsaved (omo migrates the file itself on its
+        # next start).
         canonicalize_categories(self.managed.get("categories"))
         # Dirtiness baseline for the config: the serialization last written to (or loaded from)
         # disk. Dirtiness is COMPUTED against this, never a flag, so undoing back to the saved
