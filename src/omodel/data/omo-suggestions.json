@@ -1,8 +1,8 @@
 {
   "meta": {
-    "omoVersion": "5.1.101",
-    "omoCommit": "f266518aa656bc0cd2ba5bf1bcfa2a673f36d94e",
-    "generatedAt": "2026-12-07T06:18:12.277Z"
+    "omoVersion": "5.1.111",
+    "omoCommit": "b3c6af77cd69e84f81f6c9848411090048e8ff80",
+    "generatedAt": "2026-12-14T06:20:48.654Z"
   },
   "agents": {
     "sisyphus": {
@@ -282,7 +282,7 @@
             "github-copilot",
             "opencode"
           ],
-          "model": "gpt-5-nano"
+          "model": "gpt-6-luna"
         }
       ],
       "requiresProvider": [],
@@ -396,23 +396,8 @@
             "openai",
             "chatgpt-subscription"
           ],
-          "model": "gpt-6.2-astra",
+          "model": "gpt-6.3-astra",
           "variant": "xhigh"
-        },
-        {
-          "providers": [
-            "openai",
-            "chatgpt-subscription"
-          ],
-          "model": "gpt-6-astra",
-          "variant": "xhigh"
-        },
-        {
-          "providers": [
-            "github-copilot"
-          ],
-          "model": "gpt-6-astra",
-          "variant": "high"
         },
         {
           "providers": [
@@ -420,16 +405,7 @@
             "chatgpt-subscription",
             "opencode"
           ],
-          "model": "gpt-6.2-astra",
-          "variant": "high"
-        },
-        {
-          "providers": [
-            "openai",
-            "chatgpt-subscription",
-            "opencode"
-          ],
-          "model": "gpt-6-astra",
+          "model": "gpt-6.3-astra",
           "variant": "high"
         },
         {
@@ -648,7 +624,7 @@
             "chatgpt-subscription",
             "opencode"
           ],
-          "model": "gpt-6.2-astra",
+          "model": "gpt-6.3-astra",
           "variant": "max"
         }
       ],
@@ -656,22 +632,7 @@
       "requiresModel": "",
       "requiresAnyModel": true
     },
-    "deep-low": {
-      "fallbackChain": [
-        {
-          "providers": [
-            "openai",
-            "chatgpt-subscription"
-          ],
-          "model": "gpt-6.2-sol",
-          "variant": "medium"
-        }
-      ],
-      "requiresProvider": [],
-      "requiresModel": "",
-      "requiresAnyModel": true
-    },
-    "deep-high": {
+    "deep": {
       "fallbackChain": [
         {
           "providers": [
@@ -679,8 +640,8 @@
             "chatgpt-subscription",
             "opencode"
           ],
-          "model": "gpt-6.2-astra",
-          "variant": "high"
+          "model": "gpt-6.3-astra",
+          "variant": "medium"
         }
       ],
       "requiresProvider": [],
@@ -1539,23 +1500,8 @@
               "chatgpt-subscription",
               "openai"
             ],
-            "model": "gpt-6.2-astra",
+            "model": "gpt-6.3-astra",
             "variant": "xhigh"
-          },
-          {
-            "providers": [
-              "chatgpt-subscription",
-              "openai"
-            ],
-            "model": "gpt-6-astra",
-            "variant": "xhigh"
-          },
-          {
-            "providers": [
-              "github-copilot"
-            ],
-            "model": "gpt-6-astra",
-            "variant": "high"
           },
           {
             "providers": [
@@ -1563,16 +1509,7 @@
               "openai",
               "opencode"
             ],
-            "model": "gpt-6.2-astra",
-            "variant": "high"
-          },
-          {
-            "providers": [
-              "chatgpt-subscription",
-              "openai",
-              "opencode"
-            ],
-            "model": "gpt-6-astra",
+            "model": "gpt-6.3-astra",
             "variant": "high"
           },
           {
@@ -1653,9 +1590,19 @@
           {
             "providers": [
               "chatgpt-subscription",
-              "openai"
+              "openai",
+              "opencode"
             ],
-            "model": "gpt-6.2-sol",
+            "model": "gpt-6.3-astra",
+            "variant": "medium"
+          },
+          {
+            "providers": [
+              "chatgpt-subscription",
+              "openai",
+              "opencode"
+            ],
+            "model": "gpt-6.2-astra",
             "variant": "medium"
           },
           {
@@ -1766,7 +1713,7 @@
           }
         ],
         "viaCategories": [
-          "deep-low",
+          "deep",
           "unspecified-low"
         ]
       },
@@ -1778,8 +1725,17 @@
               "openai",
               "opencode"
             ],
+            "model": "gpt-6.3-astra",
+            "variant": "medium"
+          },
+          {
+            "providers": [
+              "chatgpt-subscription",
+              "openai",
+              "opencode"
+            ],
             "model": "gpt-6.2-astra",
-            "variant": "high"
+            "variant": "medium"
           },
           {
             "providers": [
@@ -1813,7 +1769,7 @@
           }
         ],
         "viaCategories": [
-          "deep-high",
+          "deep",
           "unspecified-high"
         ]
       }
@@ -1909,25 +1865,9 @@
               "openai",
               "opencode"
             ],
-            "model": "gpt-6.2-astra",
+            "model": "gpt-6.3-astra",
             "variant": "max"
-          }
-        ]
-      },
-      "deep-low": {
-        "fallbackChain": [
-          {
-            "providers": [
-              "chatgpt-subscription",
-              "openai"
-            ],
-            "model": "gpt-6.2-sol",
-            "variant": "medium"
-          }
-        ]
-      },
-      "deep-high": {
-        "fallbackChain": [
+          },
           {
             "providers": [
               "chatgpt-subscription",
@@ -1935,7 +1875,29 @@
               "opencode"
             ],
             "model": "gpt-6.2-astra",
-            "variant": "high"
+            "variant": "max"
+          }
+        ]
+      },
+      "deep": {
+        "fallbackChain": [
+          {
+            "providers": [
+              "chatgpt-subscription",
+              "openai",
+              "opencode"
+            ],
+            "model": "gpt-6.3-astra",
+            "variant": "medium"
+          },
+          {
+            "providers": [
+              "chatgpt-subscription",
+              "openai",
+              "opencode"
+            ],
+            "model": "gpt-6.2-astra",
+            "variant": "medium"
           }
         ]
       },
@@ -2288,17 +2250,16 @@
             "openai",
             "opencode"
           ],
-          "model": "gpt-6.2-astra",
+          "model": "gpt-6.3-astra",
           "variant": "medium"
         },
         {
           "providers": [
             "chatgpt-subscription",
             "openai",
-            "github-copilot",
             "opencode"
           ],
-          "model": "gpt-6-astra",
+          "model": "gpt-6.2-astra",
           "variant": "medium"
         },
         {
