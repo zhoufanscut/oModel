@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.8.7] — 2026-12-14
+
 ### Changed
 
 - Bundled suggestions now follow omo 5.1.111: `deep-low` and `deep-high` collapse back into one
