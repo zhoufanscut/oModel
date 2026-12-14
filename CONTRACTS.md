@@ -347,7 +347,7 @@ commit.
   object rule rather than importing it (drift there can only mis-draw the `●`; see DESIGN §presets.py).
 
 ## Bundled data (generated — do not hand-edit; regenerate with `--refresh-omo`)
-- `data/omo-suggestions.json` — 11 agents, 9 categories, plus `native: {agents, categories}`
+- `data/omo-suggestions.json` — 11 agents, 8 categories, plus `native: {agents, categories}`
   (OmO Native's chains from senpi-task; absent from a pre-5.0 omo). Consume via
   `suggestions.load()` / `.for_harness()`.
   **The omo version/commit is not pinned here** — a weekly CI job refreshes this file from omo's

@@ -2,7 +2,7 @@
   "meta": {
     "omoVersion": "5.1.111",
     "omoCommit": "b3c6af77cd69e84f81f6c9848411090048e8ff80",
-    "generatedAt": "2026-12-14T06:20:48.654Z"
+    "generatedAt": "2026-12-14T06:41:30.094Z"
   },
   "agents": {
     "sisyphus": {
@@ -1726,7 +1726,7 @@
               "opencode"
             ],
             "model": "gpt-6.3-astra",
-            "variant": "medium"
+            "variant": "high"
           },
           {
             "providers": [
@@ -1735,7 +1735,7 @@
               "opencode"
             ],
             "model": "gpt-6.2-astra",
-            "variant": "medium"
+            "variant": "high"
           },
           {
             "providers": [
@@ -1746,7 +1746,7 @@
               "opencode"
             ],
             "model": "claude-opus-5-5",
-            "variant": "medium"
+            "variant": "high"
           },
           {
             "providers": [
@@ -1755,7 +1755,7 @@
               "opencode-go"
             ],
             "model": "glm-5.3",
-            "variant": "max"
+            "variant": "high"
           },
           {
             "providers": [
@@ -1765,13 +1765,14 @@
               "opencode-go"
             ],
             "model": "kimi-k3.1-pro",
-            "variant": "max"
+            "variant": "high"
           }
         ],
         "viaCategories": [
           "deep",
           "unspecified-high"
-        ]
+        ],
+        "variant": "high"
       }
     },
     "categories": {

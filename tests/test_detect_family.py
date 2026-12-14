@@ -126,7 +126,7 @@ AGENT_NAMES = {
     "multimodal-looker", "oracle", "prometheus", "sisyphus", "sisyphus-junior",
 }
 CATEGORY_NAMES = {
-    "artistry", "deep-high", "deep-low", "quick", "ultrabrain",
+    "artistry", "deep", "quick", "ultrabrain",
     "unspecified-high", "unspecified-low", "visual-engineering", "writing",
 }
 
@@ -214,8 +214,8 @@ class TestBundledSuggestionsLoad:
             f"-{AGENT_NAMES - set(sugg.agents)}"
         )
 
-    def test_9_categories(self, sugg):
-        assert len(sugg.categories) == 9, f"Expected 9 categories, got {len(sugg.categories)}: {list(sugg.categories)}"
+    def test_8_categories(self, sugg):
+        assert len(sugg.categories) == 8, f"Expected 8 categories, got {len(sugg.categories)}: {list(sugg.categories)}"
         assert set(sugg.categories) == CATEGORY_NAMES, (
             f"category set changed: +{set(sugg.categories) - CATEGORY_NAMES} "
             f"-{CATEGORY_NAMES - set(sugg.categories)}"

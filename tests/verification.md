@@ -136,7 +136,7 @@ python -m pytest tests/test_detect_family.py -v
 ## Check 5 — Bundled suggestions load
 
 **Goal:** `importlib.resources` loads `omo-suggestions.json` with no omo checkout present;
-counts match the committed data (11 agents, 9 categories), and the agent/category *name*
+counts match the committed data (11 agents, 8 categories), and the agent/category *name*
 sets are pinned so a rename can't hide behind an unchanged count. Families and
 `knownVariants` are deliberately NOT counted — see CONTRACTS §Bundled data.
 
@@ -389,7 +389,7 @@ and is inherently racy). Re-run it if locking is ever added — it is the accept
 C=/tmp/omodel-conc.jsonc
 printf '{"agents":{},"categories":{}}' > $C
 omodel set cat:quick opencode/glm-5 --config $C >/dev/null    # materialize the preset first
-for t in agent:sisyphus agent:oracle agent:librarian cat:deep-low cat:quick cat:artistry; do
+for t in agent:sisyphus agent:oracle agent:librarian cat:deep cat:quick cat:artistry; do
   omodel set "$t" opencode/glm-5 --config $C --json >/dev/null 2>&1 &
 done; wait
 # Count how many of the 6 actually landed:

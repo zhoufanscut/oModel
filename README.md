@@ -30,8 +30,8 @@ comments and commented-out config, is kept verbatim (timestamped backups each sa
 │ CATEGORIES                   ││                                                  │
 │   visual-engineering      ▂▂ ││                                                  │
 │   ultrabrain                 ││                                                  │
-│   deep-low                   ││                                                  │
-│   deep-high                  ││                                                  │
+│   deep                       ││                                                  │
+│   artistry                   ││                                                  │
 └──────────────────────────────┘│                                                  │
 ┌─ PRESETS ────────────────────┐│                                                  │
 │ ● 1 daily                    ││                                                  │

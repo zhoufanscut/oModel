@@ -14,7 +14,16 @@ import types
 import json5
 import pytest
 
-from omodel import cache, catalog, cli, config_io, presets, session, suggestions
+from omodel import (
+    cache,
+    catalog,
+    cli,
+    config_io,
+    presets,
+    resolve,
+    session,
+    suggestions,
+)
 
 LIST_MODELS = """\
 provider              model              context  max-out  thinking  images
@@ -207,10 +216,32 @@ class TestBundledNativeData:
 
     def test_reviewer_agents_borrow_their_categories_chains(self):
         native = suggestions.load().for_harness("native")
-        reviewer = native.agents["omo-native-code-reviewer"]
-        via = reviewer["viaCategories"]
-        expected = [e for c in via for e in native.categories[c]["fallbackChain"]]
-        assert reviewer["fallbackChain"] == expected
+        assert len(native.categories) == 9
+        assert "deep" in native.categories
+        assert "deep-low" not in native.categories and "deep-high" not in native.categories
+
+        for name, body in native.agents.items():
+            via = body.get("viaCategories")
+            if not via:
+                continue
+            expected = [dict(e) for c in via for e in native.categories[c]["fallbackChain"]]
+            if "variant" in body:
+                expected = [{**e, "variant": body["variant"]} for e in expected]
+            assert body["fallbackChain"] == expected, name
+
+        gate = native.agents["omo-native-gate-reviewer"]
+        assert gate["viaCategories"] == ["deep", "unspecified-high"]
+        assert gate["variant"] == "high"
+        assert all(e.get("variant") == "high" for e in gate["fallbackChain"])
+
+        cat = catalog.Catalog(
+            available={"chatgpt-subscription": ["gpt-6.3-astra"]},
+            connected=["chatgpt-subscription"],
+        )
+        rows = resolve.Resolver.build(cat, native).candidates("agent:omo-native-gate-reviewer")
+        assert [(r["provider"], r["model"], r["variant"]) for r in rows] == [
+            ("chatgpt-subscription", "gpt-6.3-astra", "high")
+        ]
 
     def test_snapshot_without_native(self):
         raw = json.loads((config_io.Path(suggestions.__file__).parent / "data" / "omo-suggestions.json").read_text())

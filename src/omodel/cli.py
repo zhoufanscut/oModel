@@ -399,7 +399,7 @@ def _build_parser() -> argparse.ArgumentParser:
                     "`value` verbatim with `omodel set`. "
                     "Example: omodel candidates agent:sisyphus --json",
     )
-    p_cand.add_argument("target", help="Target id, e.g. agent:sisyphus or cat:deep-low.")
+    p_cand.add_argument("target", help="Target id, e.g. agent:sisyphus or cat:deep.")
 
     subs.add_parser(
         "check", parents=[common],
@@ -759,7 +759,8 @@ def _candidate_payload(session, target: str, index: int, row: dict, current: str
 
 def _unknown_target_message(target: str) -> str:
     """The refusal for a target omo does not define — naming the new key when it is a retired
-    category (`cat:deep` → `cat:deep-low`), so an agent working from an old guide can recover."""
+    category (`cat:deep-low` / `cat:deep-high` → `cat:deep`), so an agent working from an old
+    guide can recover."""
     from omodel import session as session_mod
 
     msg = f"{target!r} is not a target omo defines — run `omodel targets` for the list."
@@ -767,7 +768,7 @@ def _unknown_target_message(target: str) -> str:
         msg += " `main` (the main session model) exists only under --harness native."
     name = target[len("cat:"):] if target.startswith("cat:") else None
     if name in session_mod.LEGACY_CATEGORY_ALIASES:
-        msg += f" omo 5.0 renamed it to 'cat:{session_mod.LEGACY_CATEGORY_ALIASES[name]}'."
+        msg += f" omo replaced it with 'cat:{session_mod.LEGACY_CATEGORY_ALIASES[name]}'."
     return msg
 
 

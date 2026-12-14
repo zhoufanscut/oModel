@@ -112,7 +112,7 @@ prefix and a valid variant, and saves a clean config.
   everywhere (kimi) or uncached.
 - **What omo suggests (bundled, build-time):** `omo-suggestions.json`, generated from
   `~/source/oh-my-openagent/packages/model-core/src/` (verified importable & serializable under bun:
-  11 agents, 9 categories — the family and `knownVariants` counts are unpinned churn, see
+  11 agents, 8 categories — the family and `knownVariants` counts are unpinned churn, see
   CONTRACTS §Bundled data). Schema the app **consumes**:
   ```json
   { "meta": {"omoVersion":"","omoCommit":"","generatedAt":""},
@@ -175,15 +175,16 @@ last wins (`omo-config-core/src/loader/resolution.ts`), so a top-level `agents` 
 
 ### Retired category names
 
-omo 5.0 split the `deep` category into `deep-low` (the default lane) and `deep-high` (the
-escalation lane). omo reads a leftover `deep` key as `deep-low` — dropping it when `deep-low` is
-also set — and its startup migration rewrites the file (`omo-config-core/src/schema/
-legacy-category-names.ts`). omodel mirrors the alias (`session.LEGACY_CATEGORY_ALIASES` /
-`canonicalize_categories`) on the loaded config and on every stored preset, **in memory and
-before the dirtiness baselines**, so a pre-5.0 `deep` shows up as `deep-low` without reading as
-unsaved work, and a preset captured before 5.0 switches in on the target omo runs. The rename
-reaches disk with the next save. The CLI refuses `cat:deep` as `unknown_target`, with a message
-naming `cat:deep-low`.
+omo 5.0 had split `deep` into `deep-low` and `deep-high`, and omo 5.1.111 (#16620) collapsed
+both back into one `deep` category. omo canonicalizes `deep-low` and `deep-high` to `deep` on load
+— an explicit `deep` always wins, and when both split keys exist without `deep`, the first in
+document order wins and the later one is dropped — while its startup migration rewrites the file
+(`omo-config-core/src/schema/legacy-category-names.ts`). omodel mirrors the aliases
+(`session.LEGACY_CATEGORY_ALIASES` / `canonicalize_categories`) on the loaded config and on every
+stored preset, **in memory and before the dirtiness baselines**, so `deep-low` / `deep-high` show
+up as `deep` without reading as unsaved work, and older presets switch in on the target omo runs.
+The rename reaches disk with the next save. The CLI refuses `cat:deep-low` and `cat:deep-high` as
+`unknown_target`, with a message naming `cat:deep`.
 
 ### Backups across the move
 
@@ -289,7 +290,7 @@ TUI's `t` key. Everything harness-specific hangs off that one choice:
 | | opencode | native |
 |---|---|---|
 | Managed block | `"[opencode]"` (or root on a legacy file) | `"[native]"` — unified file only |
-| Targets | `data` top level: 11 agents (+ ultrawork/compaction), 9 categories | `main` (§Main model) + `data.native`: 7 agents, 10 categories (`architect` is native-only); no sub-targets |
+| Targets | `data` top level: 11 agents (+ ultrawork/compaction), 8 categories | `main` (§Main model) + `data.native`: 7 agents, 9 categories (`architect` is native-only); no sub-targets |
 | What you have | `opencode models` | `omo --list-models` × your logins (below) |
 | Variants offered | opencode `--verbose` per model | omo's ladder when the engine lists the model as `thinking: yes` |
 | Presets file | `.omodel-presets.json` | `.omodel-presets-native.json` |
@@ -304,7 +305,11 @@ shape, so `resolve.py` runs unchanged on a `Suggestions` whose agents/categories
 (`Suggestions.for_harness`). The three ulw reviewer agents (`omo-native-code-reviewer`,
 `-qa-executor`, `-gate-reviewer`) have no chain of their own — they resolve through the
 categories on their definition, in order — so their suggestion is those categories' chains
-concatenated, recorded as `viaCategories`. The family registry is shared. Native's agents take no
+concatenated, recorded as `viaCategories`. If a builtin agent definition sets its own
+`reasoningEffort` or `variant` (such as `omo-native-gate-reviewer` setting `high` over `deep`'s
+`medium`), `snapshot_omo.ts` stamps that override onto its extracted rungs and records `variant`
+on the agent entry, matching `senpi-task`'s `configuredTuning` precedence. The family registry is
+shared. Native's agents take no
 `ultrawork`/`compaction` (its agent schema is `.strict()` and has neither key), so the target
 list has no sub-targets.
 
@@ -595,8 +600,8 @@ omo's own first-choice ones for `sisyphus`, so the picture names no particular u
 │ CATEGORIES                   ││                                                  │
 │   visual-engineering      ▂▂ ││                                                  │
 │   ultrabrain                 ││                                                  │
-│   deep-low                   ││                                                  │
-│   deep-high                  ││                                                  │
+│   deep                       ││                                                  │
+│   artistry                   ││                                                  │
 └──────────────────────────────┘│                                                  │
 ┌─ PRESETS ────────────────────┐│                                                  │
 │ ● 1 daily                    ││                                                  │
@@ -1036,7 +1041,7 @@ In summary:
   refresh path writes it):
   `{ "$schema": "https://raw.githubusercontent.com/code-yeongyu/oh-my-openagent/dev/assets/oh-my-opencode.schema.json", "agents": {}, "categories": {} }`
   — valid and minimal; the left pane is populated from the bundled snapshot, so empty maps still show
-  all 11 agents / 9 categories as unset, and only what you set gets written.
+  all 11 agents / 8 categories as unset, and only what you set gets written.
 
 ### `session.py` — the headless core (decision #18)
 - **Purpose:** hold the editable state and perform every mutation, so `app.py` (TUI) and
@@ -1771,7 +1776,7 @@ dependency added here would ship inside the very binary this replaces.
 4. **detect_family parity:** `kimi-k2.5`→`kimi` (no `max`), `k2p5`→`kimi-thinking`, `claude-opus-4-7`
    →`claude-opus` (has `max`), `gpt-5.5`→`gpt-5` (`xhigh`), `glm-5`→`glm` (no `max`),
    `deepseek-v4-pro`→`deepseek` (has `max`).
-5. **Bundled suggestions:** `importlib.resources` loads with no omo checkout; 11 agents, 9 categories.
+5. **Bundled suggestions:** `importlib.resources` loads with no omo checkout; 11 agents, 8 categories.
 6. **Refresh:** checkout + `OMO_SRC` + bun → rewrites data file (meta bumped); no omo/bun → non-fatal.
 7. **Headless UI (Pilot):** select `agent:sisyphus`, set `cand:*` → `deepseek/deepseek-v4-pro`, `s`,
    confirm → re-`json5.load`: model updated, `team_mode`/`experimental`/`claude_code` unchanged by

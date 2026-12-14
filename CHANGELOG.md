@@ -5,6 +5,22 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Bundled suggestions now follow omo 5.1.111: `deep-low` and `deep-high` collapse back into one
+  `deep` category (8 OpenCode categories, 9 Native categories), Astra recommendations move to
+  `gpt-6.3-astra` (dropping older `gpt-6-astra` rungs), and `multimodal-looker`'s last fallback
+  moves from retired `gpt-5-nano` to `gpt-6-luna`.
+- Configs and presets carrying retired `deep-low` or `deep-high` keys now load as `deep` without
+  marking the config unsaved (explicit `deep` wins; when both split keys appear without `deep`,
+  the first in document order wins), and CLI commands targeting `cat:deep-low` or `cat:deep-high`
+  refuse with a pointer to `cat:deep`.
+
+### Fixed
+
+- Native's `omo-native-gate-reviewer` now keeps its own `high` variant override across its
+  borrowed category rungs instead of inheriting `deep`'s `medium` or `unspecified-high`'s `max`.
+
 ## [0.8.6] — 2026-12-07
 
 ### Changed
