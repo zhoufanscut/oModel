@@ -11,6 +11,7 @@ import os
 import re
 import shutil
 import subprocess
+import time
 from dataclasses import dataclass
 
 from . import cache
@@ -427,6 +428,7 @@ def refresh(opencode_bin: str = "opencode") -> Catalog:
 # so it runs on every load rather than being cached — a `/login` in omo shows up at once.
 
 _NATIVE_MODELS_TIMEOUT = 30
+_NATIVE_UPDATE_TIMEOUT = 25
 _NATIVE_CACHE_KEY = "native-models"
 
 # Where omo keeps engine state (omo-native `bin/lib/agent-dir.js` `AGENT_DIR_ENV_NAMES`).
@@ -644,30 +646,81 @@ def _run_list_models(omo_bin: str) -> str:
     return result.stdout
 
 
+def _native_sources_mtime(omo_path: str, agent_dir: str) -> float | None:
+    """Latest mtime across native catalog sources (`omo` binary, `models-store.json`,
+    `models.json`), or None if none can be statted. Ignores far-future mtimes so clock skew
+    cannot force a subprocess on every launch."""
+    limit = time.time() + cache._FUTURE_TOLERANCE
+    candidates = (
+        omo_path,
+        os.path.join(agent_dir, "models-store.json"),
+        os.path.join(agent_dir, "models.json"),
+    )
+    mtimes: list[float] = []
+    for path in candidates:
+        for stat_fn in (os.stat, os.lstat):
+            try:
+                mt = stat_fn(path).st_mtime
+            except OSError:
+                continue
+            if mt <= limit:
+                mtimes.append(mt)
+    return max(mtimes) if mtimes else None
+
+
+def _update_native_catalogs(omo_bin: str) -> None:
+    """Best-effort `omo update --models` before re-listing.
+
+    `omo update --models` exits 1 if even one provider fails or the machine is offline (and older
+    `omo` builds lack `--models`), while successful providers are still persisted to
+    `models-store.json`. Failure here must not block re-reading the local listing via
+    `omo --list-models`."""
+    try:
+        subprocess.run(
+            [omo_bin, "update", "--models"],
+            capture_output=True,
+            text=True,
+            stdin=subprocess.DEVNULL,
+            timeout=_NATIVE_UPDATE_TIMEOUT,
+            check=False,
+        )
+    except (OSError, UnicodeDecodeError, subprocess.TimeoutExpired):
+        pass
+
+
 def load_native(omo_bin: str = "omo", use_cache: bool = True, agent_dir: str | None = None,
                 env=None) -> NativeCatalog:
     """The native catalog. Same contract as `load`: `omo` not on PATH → an empty catalog;
     unrunnable / exit != 0 / no rows → CatalogUnavailable. One more: rows but none from a
     logged-in provider → NoNativeLogin (a CatalogUnavailable). The `omo --list-models` output is
-    cached 24h under `native-models`; the login filter is applied fresh every time."""
-    if shutil.which(omo_bin) is None:
+    cached 24h under `native-models` (and auto-invalidated when the `omo` binary,
+    `models-store.json`, or `models.json` is newer than the cached `fetched_at`); the login filter
+    is applied fresh every time."""
+    omo_path = shutil.which(omo_bin)
+    if omo_path is None:
         return NativeCatalog(available={}, connected=[], info={})
-    stdout = cache.read(_NATIVE_CACHE_KEY) if use_cache else None
+    resolved_agent_dir = native_agent_dir(env) if agent_dir is None else agent_dir
+    min_fetched_at = _native_sources_mtime(omo_path, resolved_agent_dir) if use_cache else None
+    stdout = cache.read(_NATIVE_CACHE_KEY, min_fetched_at=min_fetched_at) if use_cache else None
     if stdout is None or not _parse_list_models(stdout):
+        started_at = time.time()
         stdout = _run_list_models(omo_bin)
         if use_cache:
-            cache.write(_NATIVE_CACHE_KEY, stdout, [omo_bin, "--list-models"])
-    return _native_catalog(stdout, native_logins(agent_dir, env))
+            cache.write(
+                _NATIVE_CACHE_KEY, stdout, [omo_bin, "--list-models"], fetched_at=started_at
+            )
+    return _native_catalog(stdout, native_logins(resolved_agent_dir, env))
 
 
 def refresh_native(omo_bin: str = "omo", agent_dir: str | None = None, env=None) -> NativeCatalog:
-    """`r` / `--refresh-models` under native: re-run `omo --list-models` and rewrite its cache
-    entry. Only that entry — the opencode cache is left alone. (omo has no `--refresh`: the list
-    is the engine's built-in catalog plus `models.json`; `omo models discover` rewrites
-    `models.json`, so omodel never runs it.) Raises like `load_native`; on NoNativeLogin the
-    cache entry is already rewritten."""
+    """`r` / `--refresh-models` under native: run `omo update --models` best-effort to pull fresh
+    remote catalogs into `models-store.json`, then re-run `omo --list-models` and rewrite its cache
+    entry. Only that entry — the opencode cache is left alone. Raises like `load_native`; on
+    NoNativeLogin the cache entry is already rewritten."""
     if shutil.which(omo_bin) is None:
         return NativeCatalog(available={}, connected=[], info={})  # load_native checks PATH first
+    _update_native_catalogs(omo_bin)
+    started_at = time.time()
     stdout = _run_list_models(omo_bin)
-    cache.write(_NATIVE_CACHE_KEY, stdout, [omo_bin, "--list-models"])
+    cache.write(_NATIVE_CACHE_KEY, stdout, [omo_bin, "--list-models"], fetched_at=started_at)
     return _native_catalog(stdout, native_logins(agent_dir, env))

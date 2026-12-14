@@ -59,9 +59,9 @@ def _path_for(key: str) -> str:
 _FUTURE_TOLERANCE = 300
 
 
-def read(key: str, ttl_seconds: float | None = None) -> str | None:
-    """Cached stdout for `key` if present and younger than the TTL, else None.
-    A missing, corrupt, wrong-version, or expired entry is a miss (returns None)."""
+def read(key: str, ttl_seconds: float | None = None, min_fetched_at: float | None = None) -> str | None:
+    """Cached stdout for `key` if present, younger than the TTL, and fetched at or after
+    `min_fetched_at`, else None. A missing, corrupt, wrong-version, or expired entry is a miss."""
     if ttl_seconds is None:
         ttl_seconds = _ttl_default()
     try:
@@ -84,17 +84,19 @@ def read(key: str, ttl_seconds: float | None = None) -> str | None:
     # treats it as expired; an any-age read (ttl = inf, `variants_for`) has no use for the age.
     if age < -_FUTURE_TOLERANCE and ttl_seconds != float("inf"):
         return None
+    if min_fetched_at is not None and fetched_at < min_fetched_at:
+        return None
     return stdout
 
 
-def write(key: str, stdout: str, args: list | None = None) -> None:
+def write(key: str, stdout: str, args: list | None = None, fetched_at: float | None = None) -> None:
     """Cache `stdout` under `key` (atomic write). Best-effort: any OSError is swallowed so
     a non-writable cache never breaks the caller."""
     path = _path_for(key)
     tmp = f"{path}.tmp-{os.getpid()}"
     blob = {
         "version": CACHE_VERSION,
-        "fetched_at": time.time(),
+        "fetched_at": time.time() if fetched_at is None else fetched_at,
         "args": list(args) if args else None,
         "stdout": stdout,
     }

@@ -71,6 +71,13 @@ class TestReadMiss:
         self._stamp("skew", 60)
         assert cache.read("skew") == "stdout-data"
 
+    def test_min_fetched_at_rejects_older_entry(self):
+        now = time.time()
+        cache.write("src", "stdout-data", fetched_at=now - 10)
+        assert cache.read("src", min_fetched_at=now) is None
+        assert cache.read("src", min_fetched_at=now - 10) == "stdout-data"
+        assert cache.read("src", min_fetched_at=now - 20) == "stdout-data"
+
 
 # ---------------------------------------------------------------------------
 # read() — hit case
@@ -81,6 +88,13 @@ class TestReadHit:
     def test_fresh_entry_returns_exact_stdout(self):
         cache.write("k", "hello world stdout")
         assert cache.read("k") == "hello world stdout"
+
+    def test_explicit_fetched_at_is_stored(self):
+        stamp = time.time() - 42
+        cache.write("k", "hello", fetched_at=stamp)
+        with open(cache._path_for("k"), encoding="utf-8") as f:
+            blob = json.load(f)
+        assert blob["fetched_at"] == stamp
 
 
 # ---------------------------------------------------------------------------

@@ -3166,7 +3166,7 @@ class OModelApp(App):
         try:
             native = self.session.harness == "native"
             self.query_one("#providers", Static).update(
-                "Refreshing models… (omo --list-models)" if native
+                "Refreshing models… (omo update --models)" if native
                 else "Refreshing models… (opencode --refresh)"
             )
             no_login = None

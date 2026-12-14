@@ -307,7 +307,7 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         dest="refresh_models",
         help="Force `opencode models --refresh` and rebuild the local ~/.cache/omodel cache "
-             "(with --harness native: re-run `omo --list-models`).",
+             "(with --harness native: refresh omo's catalogs and re-run `omo --list-models`).",
     )
     parser.add_argument(
         "--update",

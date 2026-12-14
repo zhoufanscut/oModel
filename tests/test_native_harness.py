@@ -9,6 +9,8 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import subprocess
+import time
 import types
 
 import json5
@@ -37,9 +39,18 @@ zai                   glm-5.3            200K     128K     yes       no
 """
 
 
-def _stub_omo(monkeypatch, stdout=LIST_MODELS, returncode=0, calls=None):
+def _stub_omo(
+    monkeypatch,
+    stdout=LIST_MODELS,
+    returncode=0,
+    calls=None,
+    update_returncode=0,
+    update_exc=None,
+    on_update=None,
+):
     """`omo` on PATH (and nothing else: `opencode` reads as absent), `omo --list-models`
-    answering `stdout`; records each call in `calls`."""
+    answering `stdout` and `omo update --models` running best-effort; records each call in
+    `calls`."""
 
     def which(name, *a, **k):
         return "/usr/bin/omo" if name == "omo" else None
@@ -47,9 +58,16 @@ def _stub_omo(monkeypatch, stdout=LIST_MODELS, returncode=0, calls=None):
     def run(args, **kwargs):
         if calls is not None:
             calls.append(list(args))
+        if list(args[:3]) == ["omo", "update", "--models"]:
+            if update_exc is not None:
+                raise update_exc
+            if on_update is not None:
+                on_update()
+            return types.SimpleNamespace(returncode=update_returncode, stdout="", stderr="")
         if list(args[:2]) != ["omo", "--list-models"]:
             raise AssertionError(f"unexpected subprocess: {args}")
-        return types.SimpleNamespace(returncode=returncode, stdout=stdout, stderr="")
+        val = stdout() if callable(stdout) else stdout
+        return types.SimpleNamespace(returncode=returncode, stdout=val, stderr="")
 
     monkeypatch.setattr(catalog.shutil, "which", which)
     monkeypatch.setattr(catalog.subprocess, "run", run)
@@ -180,6 +198,157 @@ class TestLoadNative:
         assert catalog.refresh_native(agent_dir=d, env={}).connected == ["zai"]
         assert cache.read("native-models") == LIST_MODELS
         assert cache.read("models") == "opencode/x\n"
+        assert calls == [["omo", "update", "--models"], ["omo", "--list-models"]]
+
+    @pytest.mark.parametrize(
+        ("update_returncode", "update_exc"),
+        [
+            (1, None),
+            (0, subprocess.TimeoutExpired(["omo", "update", "--models"], 25)),
+            (0, OSError("missing subcommand")),
+            (0, UnicodeDecodeError("utf-8", b"\xff", 0, 1, "bad output")),
+        ],
+    )
+    def test_refresh_still_lists_when_update_models_fails(
+        self, tmp_path, monkeypatch, update_returncode, update_exc
+    ):
+        calls = []
+        _stub_omo(
+            monkeypatch,
+            calls=calls,
+            update_returncode=update_returncode,
+            update_exc=update_exc,
+        )
+        d = _agent_dir(tmp_path, auth={"zai": {}})
+        assert catalog.refresh_native(agent_dir=d, env={}).connected == ["zai"]
+        assert cache.read("native-models") == LIST_MODELS
+        assert calls == [["omo", "update", "--models"], ["omo", "--list-models"]]
+
+    def test_refresh_write_is_cache_hit_after_update_touches_store(self, tmp_path, monkeypatch):
+        from pathlib import Path
+
+        d = _agent_dir(tmp_path, auth={"zai": {}})
+        store_path = Path(d) / "models-store.json"
+        clock = [1_700_000_000.0]
+        monkeypatch.setattr(catalog.time, "time", lambda: clock[0])
+        monkeypatch.setattr(cache.time, "time", lambda: clock[0])
+
+        def on_update():
+            clock[0] += 5.0
+            store_path.write_text("{}", encoding="utf-8")
+            os.utime(store_path, (clock[0], clock[0]))
+
+        calls = []
+        _stub_omo(monkeypatch, calls=calls, on_update=on_update)
+        catalog.refresh_native(agent_dir=d, env={})
+        assert catalog.load_native(agent_dir=d, env={}).connected == ["zai"]
+        assert calls == [["omo", "update", "--models"], ["omo", "--list-models"]]
+
+    def test_load_auto_invalidates_when_models_store_is_newer(self, tmp_path, monkeypatch):
+        from pathlib import Path
+
+        d = _agent_dir(tmp_path, auth={"chatgpt-subscription": {}})
+        calls = []
+        updated = LIST_MODELS + "chatgpt-subscription  gpt-6.3-astra  272K  128K  yes  yes\n"
+        tables = iter([LIST_MODELS, updated])
+        _stub_omo(monkeypatch, stdout=lambda: next(tables), calls=calls)
+
+        first = catalog.load_native(agent_dir=d, env={})
+        assert "gpt-6.3-astra" not in first.available["chatgpt-subscription"]
+
+        # Backdate cached fetched_at instead of sleeping, then write models-store.json.
+        cache_path = Path(cache._path_for("native-models"))
+        blob = json.loads(cache_path.read_text(encoding="utf-8"))
+        blob["fetched_at"] = time.time() - 10
+        cache_path.write_text(json.dumps(blob), encoding="utf-8")
+        (Path(d) / "models-store.json").write_text("{}", encoding="utf-8")
+
+        second = catalog.load_native(agent_dir=d, env={})
+        assert "gpt-6.3-astra" in second.available["chatgpt-subscription"]
+        assert len(calls) == 2
+
+    def test_load_auto_invalidates_when_models_json_is_newer(self, tmp_path, monkeypatch):
+        from pathlib import Path
+
+        d = _agent_dir(tmp_path, auth={"zai": {}})
+        calls = []
+        _stub_omo(monkeypatch, calls=calls)
+        catalog.load_native(agent_dir=d, env={})
+
+        cache_path = Path(cache._path_for("native-models"))
+        blob = json.loads(cache_path.read_text(encoding="utf-8"))
+        blob["fetched_at"] = time.time() - 10
+        cache_path.write_text(json.dumps(blob), encoding="utf-8")
+        (Path(d) / "models.json").write_text('{"providers": {}}', encoding="utf-8")
+
+        catalog.load_native(agent_dir=d, env={})
+        assert len(calls) == 2
+
+    def test_load_auto_invalidates_when_omo_binary_or_symlink_is_newer(
+        self, tmp_path, monkeypatch
+    ):
+        from pathlib import Path
+
+        d = _agent_dir(tmp_path, auth={"zai": {}})
+        real_a = tmp_path / "omo-a"
+        real_b = tmp_path / "omo-b"
+        real_a.write_text("a")
+        real_b.write_text("b")
+        link = tmp_path / "omo"
+        link.symlink_to(real_a)
+
+        calls = []
+
+        def which(name, *a, **k):
+            return str(link) if name == "omo" else None
+
+        def run(args, **kwargs):
+            calls.append(list(args))
+            return types.SimpleNamespace(returncode=0, stdout=LIST_MODELS, stderr="")
+
+        monkeypatch.setattr(catalog.shutil, "which", which)
+        monkeypatch.setattr(catalog.subprocess, "run", run)
+
+        catalog.load_native(agent_dir=d, env={})
+        assert len(calls) == 1
+
+        # Backdate cache and retarget the symlink to an older-mtime binary (symlink lstat is new).
+        cache_path = Path(cache._path_for("native-models"))
+        blob = json.loads(cache_path.read_text(encoding="utf-8"))
+        old = time.time() - 20
+        os.utime(real_b, (old, old))
+        blob["fetched_at"] = time.time() - 10
+        cache_path.write_text(json.dumps(blob), encoding="utf-8")
+        link.unlink()
+        link.symlink_to(real_b)
+
+        catalog.load_native(agent_dir=d, env={})
+        assert len(calls) == 2
+
+        # Also catch in-place target updates when the symlink itself has an older lstat mtime.
+        blob = json.loads(cache_path.read_text(encoding="utf-8"))
+        blob["fetched_at"] = time.time() - 10
+        cache_path.write_text(json.dumps(blob), encoding="utf-8")
+        os.utime(link, (old, old), follow_symlinks=False)
+        now = time.time()
+        os.utime(real_b, (now, now))
+
+        catalog.load_native(agent_dir=d, env={})
+        assert len(calls) == 3
+
+    def test_load_ignores_far_future_source_mtime(self, tmp_path, monkeypatch):
+        from pathlib import Path
+
+        d = _agent_dir(tmp_path, auth={"zai": {}})
+        store_path = Path(d) / "models-store.json"
+        store_path.write_text("{}", encoding="utf-8")
+        future = time.time() + 365 * 86400
+        os.utime(store_path, (future, future))
+
+        calls = []
+        _stub_omo(monkeypatch, calls=calls)
+        catalog.load_native(agent_dir=d, env={})
+        catalog.load_native(agent_dir=d, env={})
         assert len(calls) == 1
 
     def test_detail_and_variants(self, tmp_path, monkeypatch):

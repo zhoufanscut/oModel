@@ -146,16 +146,19 @@ commit.
   only that, never a subprocess; `variants_for` is `NATIVE_LADDER` for a thinking model, else
   `[]`); `load_native(omo_bin="omo", use_cache=True, agent_dir=None, env=None)->NativeCatalog`
   (same error contract as `load`, plus `class NoNativeLogin(CatalogUnavailable)` when rows are
-  listed but none is from a logged-in provider; the listing is cached as `native-models`, the
-  login filter is not); `refresh_native(...)->NativeCatalog` (rewrites `native-models` only, also
-  before raising `NoNativeLogin`);
+  listed but none is from a logged-in provider; the listing is cached as `native-models` and
+  auto-invalidated when the `omo` binary, `models-store.json`, or `models.json` is newer than
+  `fetched_at`, while the login filter is not cached); `refresh_native(...)->NativeCatalog` (runs
+  `omo update --models` best-effort before `omo --list-models`, and rewrites `native-models` only,
+  also before raising `NoNativeLogin`);
   `native_logins(agent_dir=None, env=None)->set` (files + environment only — `auth.json` KEYS,
   `data/native-auth.json`, `models.json` providers with an `apiKey`, the Bedrock / Vertex /
   anthropic-subscription rules); `native_agent_dir(env=None)->str`.
 - `cache.py`: on-disk cache of opencode stdout (24h TTL, flat, under `~/.cache/omodel/`).
-  `cache_dir()->str`; `read(key, ttl_seconds=None)->str|None`; `write(key, stdout, args=None)->None`;
+  `cache_dir()->str`; `read(key, ttl_seconds=None, min_fetched_at=None)->str|None`;
+  `write(key, stdout, args=None, fetched_at=None)->None`;
   `age_seconds(key)->float|None`; `clear(keep=())->None`; `CACHE_VERSION`. Best-effort: missing/corrupt/
-  expired → miss; write errors swallowed (a non-writable cache never breaks the caller).
+  expired/older-than-`min_fetched_at` → miss; write errors swallowed (a non-writable cache never breaks the caller).
 - `suggestions.py`: `FAMILY_VENDOR` (frozen map, key set == bundled families); `@dataclass Family`; `@dataclass
   Suggestions(meta, agents, categories, families, known_variants, native=None)` with
   `.detect_family(id)->Family|None`, `.vendor_for(id)->str|None`, `.for_harness(harness)->

@@ -72,13 +72,13 @@ _TIER_TOKENS = frozenset({
     "thinking", "free", "base", "instruct", "chat", "draft",
 })
 
-# omo lumps EVERY non-opus Claude into one detect_family, `claude-non-opus`: its sibling
-# `claude-opus` family keys on the literal "-opus" substring and is tested first, so haiku,
-# sonnet, AND newer lines (fable, mythos, …) all fall through to here. That family is fine for
-# omo's variant/thinking config but too coarse to be a substitution
-# "line": a haiku slot must never be filled by a sonnet, nor a fable by a mythos. _same_line_match
-# adds a LINE guard for this family only — a Claude carve-out (like _OMO_MODEL_ALIASES; omo has no
-# such notion). Every other family maps 1:1 to a product line, so they are unaffected.
+# omo lumps EVERY non-opus Claude into one detect_family, `claude-non-opus` (haiku, sonnet,
+# fable, mythos, …), and splits GPT-6 across sub-families (`gpt-6-astra`, `gpt-6.1-sol`,
+# `gpt-6.2`, and catch-all `gpt-6`). Neither maps 1:1 to a substitution product line: a haiku
+# slot must never be filled by a sonnet, nor `gpt-6.3-astra` (catch-all `gpt-6`) by
+# `gpt-6.1-terra` while `gpt-6.2-astra` sits in `gpt-6.2`. _same_line_match compares
+# `_line_key(id, fam.family)` instead of raw `fam.family` for those two groups — oModel-only
+# carve-outs (omo has no such notion). Every other family maps 1:1 to a product line.
 
 
 def _claude_line(model_id: str) -> str | None:
@@ -92,6 +92,38 @@ def _claude_line(model_id: str) -> str | None:
         elif after_claude and tok and not tok.isdigit():
             return tok
     return None
+
+
+def _is_gpt6_family(family_name: str) -> bool:
+    """True for omo's `gpt-6` catch-all and any `gpt-6.*`/`gpt-6-*` sub-family."""
+    return family_name == "gpt-6" or family_name.startswith(("gpt-6.", "gpt-6-"))
+
+
+def _gpt6_line(model_id: str) -> str | None:
+    """The GPT-6 tier token in `model_id` — the FIRST non-numeric token after `gpt`
+    (astra/sol/terra/luna/…), else None. Strips any `provider/` namespace prefix first so a
+    gateway prefix like `gpt-proxy/gpt-6.2-astra` cannot hijack the scan; handles bare ids,
+    Bedrock dot-prefixed ids (`us.openai.gpt-6.1-terra`), `:batch` tags, and dotless ids."""
+    bare = model_id.rsplit("/", 1)[-1]
+    after_gpt = False
+    for tok in re.split(r"[^a-z0-9]+", normalize_model_id(bare)):
+        if tok == "gpt":
+            after_gpt = True
+        elif after_gpt and tok and not tok.isdigit():
+            return tok
+    return None
+
+
+def _line_key(model_id: str, family_name: str) -> tuple:
+    """Substitution-line key for `(model_id, family_name)`.
+
+    Partitions `claude-non-opus` by Claude product line (`_claude_line`) and unifies all
+    `gpt-6*` sub-families partitioned by GPT-6 tier (`_gpt6_line`); all other families map 1:1."""
+    if family_name == "claude-non-opus":
+        return ("claude-non-opus", _claude_line(model_id))
+    if _is_gpt6_family(family_name):
+        return ("gpt-6", _gpt6_line(model_id))
+    return (family_name,)
 
 
 @dataclass
@@ -251,8 +283,10 @@ class Resolver:
           1. EXACT — a connected provider serves the entry's model, tolerating `.`/`-` spelling
              plus a trailing date stamp / sub-version tag (claude-haiku-4-5 ≡
              claude-haiku-4-5-20251001) → that concrete AVAILABLE id; substitute_for=None.
-          2. SAME-LINE — else the newest connected model of the SAME detect_family
-             (version-agnostic: glm-5 → glm-5.1); substitute_for=<the omo model id>. If that
+          2. SAME-LINE — else the newest connected model on the SAME product line
+             (`_line_key`: same `detect_family`, plus the `claude-non-opus` line guard and
+             unified `gpt-6*` tier-line guard; version-agnostic: glm-5 → glm-5.1,
+             gpt-6.3-astra → gpt-6.2-astra); substitute_for=<the omo model id>. If that
              newest same-line model is itself an exactly-available chain entry, this entry is
              SKIPPED (deferred to that model's own exact row) — never demoted to an OLDER one.
           3. else SKIP — neither exact nor same-line connected (truly unavailable: hidden).
@@ -394,30 +428,30 @@ class Resolver:
         return []
 
     def _same_line_match(self, model_id: str) -> str | None:
-        """Newest connected model sharing `model_id`'s detect_family, else None.
+        """Newest connected model sharing `model_id`'s product line (`_line_key`), else None.
         'Newest' = highest version tuple (digit groups in the normalized id); ties resolve
         to first-seen (catalog order). Returns None when the omo model has no family (never
-        substitute blindly across unknown ids) or no connected model shares its family.
+        substitute blindly across unknown ids) or no connected model shares its line.
         Returns the TRUE newest including chain entries — `candidates()` decides whether that
         match (when it is itself an exact chain entry) means 'defer to its own exact row'.
-        Claude carve-out: within `claude-non-opus` (which lumps haiku, sonnet, fable, mythos, …)
-        a substitute must also share the product-LINE token, so a haiku entry is never filled by
-        a sonnet, nor a fable by a mythos."""
+        Line carve-outs (`_line_key`): within `claude-non-opus` (haiku/sonnet/fable/mythos) a
+        substitute must share the Claude line token; across `gpt-6*` sub-families
+        (`gpt-6-astra`/`gpt-6.1-sol`/`gpt-6.2`/`gpt-6`) a substitute must share the GPT-6 tier
+        token (`astra`/`sol`/`terra`/`luna`/…), so `gpt-6.3-astra` matches `gpt-6.2-astra` and
+        never `gpt-6.1-terra`."""
         target_fam = self.suggestions.detect_family(model_id)
         if target_fam is None:
             return None
-        guard_line = target_fam.family == "claude-non-opus"
-        target_line = _claude_line(model_id) if guard_line else None
+        target_key = _line_key(model_id, target_fam.family)
         same: list = []
         seen: set = set()
         for prov in self.catalog.connected:
             for m in self.catalog.available.get(prov, []):
                 if m in seen:
                     continue
-                fam = self.suggestions.detect_family(_canonical_available_id(m))
-                if fam is not None and fam.family == target_fam.family:
-                    if guard_line and _claude_line(m) != target_line:
-                        continue  # different Claude line (haiku/sonnet/fable/…): not same-line
+                canon = _canonical_available_id(m)
+                fam = self.suggestions.detect_family(canon)
+                if fam is not None and _line_key(canon, fam.family) == target_key:
                     seen.add(m)
                     same.append(m)
         if not same:

@@ -344,8 +344,10 @@ class TestRealDataIntegration:
                     )
 
     def test_substitutes_stay_in_family(self, resolver, sugg):
-        """Any same-line substitute shares a detect_family with the entry it stands in for —
-        the substitution rule, independent of which models are involved today."""
+        """Any same-line substitute shares a substitution line (`_line_key`) with the entry
+        it stands in for — independent of which models are involved today."""
+        from omodel.resolve import _line_key
+
         for target in [f"agent:{a}" for a in sugg.agents] + [f"cat:{c}" for c in sugg.categories]:
             for row in resolver.candidates(target):
                 if row["substitute_for"] is None:
@@ -355,9 +357,11 @@ class TestRealDataIntegration:
                 assert got is not None and want is not None, (
                     f"{target}: substitute {row['model']}→{row['substitute_for']} has no family"
                 )
-                assert got.family == want.family, (
+                assert _line_key(row["model"], got.family) == _line_key(
+                    row["substitute_for"], want.family
+                ), (
                     f"{target}: {row['model']} ({got.family}) substitutes for "
-                    f"{row['substitute_for']} ({want.family}) — cross-family"
+                    f"{row['substitute_for']} ({want.family}) — cross-line"
                 )
 
 
@@ -927,6 +931,80 @@ class TestClaudeLineGuard:
         """claude-opus is its own family (not claude-non-opus) → no line guard, normal newest."""
         res = Resolver.build(_make_catalog(["p/claude-opus-4-6", "p/claude-opus-4-8"]), sugg)
         assert res._same_line_match("claude-opus-4-7") == "claude-opus-4-8"
+
+
+class TestGpt6LineGuard:
+    """GPT-6 models span four detect_family entries (`gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.2`,
+    and catch-all `gpt-6`). Same-line substitution unifies those sub-families and partitions them
+    by tier (`astra`/`sol`/`terra`/`luna`/…), so a missing `gpt-6.3-astra` matches `gpt-6.2-astra`
+    and never `gpt-6.1-terra`."""
+
+    def test_line_extraction_covers_all_shapes(self):
+        from omodel.resolve import _gpt6_line
+
+        assert _gpt6_line("gpt-6.3-astra") == "astra"
+        assert _gpt6_line("gpt-6.2-sol") == "sol"
+        assert _gpt6_line("gpt-6.1-terra") == "terra"
+        assert _gpt6_line("gpt-6-luna-fast") == "luna"
+        assert _gpt6_line("openai/gpt-6.2-astra:batch") == "astra"
+        assert _gpt6_line("gpt-proxy/gpt-6.2-astra") == "astra"
+        assert _gpt6_line("azure-gpt-eu/gpt-6.2-astra") == "astra"
+        assert _gpt6_line("us.openai.gpt-6.1-terra") == "terra"
+        assert _gpt6_line("openai-gpt-62-astra") == "astra"
+        assert _gpt6_line("gpt-6") is None
+
+    def test_reported_regression_astra_never_filled_by_terra(self, sugg):
+        """Reported native case: catalog lacks gpt-6.3-astra but has gpt-6.1-terra +
+        gpt-6.2-astra + gpt-6.2-sol + gpt-6-luna. Neither deep/main nor plan-reviewer may
+        substitute gpt-6.1-terra for gpt-6.3-astra."""
+        native = sugg.for_harness("native")
+        cat = _make_catalog([
+            "chatgpt-subscription/gpt-6.1-terra",
+            "chatgpt-subscription/gpt-6.2-astra",
+            "chatgpt-subscription/gpt-6.2-sol",
+            "chatgpt-subscription/gpt-6-luna",
+        ])
+        res = Resolver.build(cat, native)
+
+        for target in ("cat:deep", "main"):
+            rows = res.candidates(target)
+            models = [r["model"] for r in rows]
+            assert "gpt-6.1-terra" not in models
+            assert models[0] == "gpt-6.2-astra"
+            assert rows[0]["substitute_for"] is None
+
+        reviewer = res.candidates("agent:plan-reviewer")
+        assert [(r["provider"], r["model"], r["substitute_for"]) for r in reviewer] == [
+            ("chatgpt-subscription", "gpt-6.2-astra", "gpt-6.3-astra")
+        ]
+
+    def test_cross_tier_isolation(self, sugg):
+        res = Resolver.build(
+            _make_catalog(["p/gpt-6.1-terra", "p/gpt-6.2-sol"]), sugg
+        )
+        assert res._same_line_match("gpt-6.3-astra") is None
+
+        res_luna = Resolver.build(
+            _make_catalog(["p/gpt-6.3-astra", "p/gpt-6-luna"]), sugg
+        )
+        assert res_luna._same_line_match("gpt-6-luna-fast") == "gpt-6-luna"
+
+        res_62 = Resolver.build(_make_catalog(["p/gpt-6.2-astra"]), sugg)
+        assert res_62._same_line_match("gpt-6.2-sol") is None
+        res_62_sol = Resolver.build(_make_catalog(["p/gpt-6.2-sol"]), sugg)
+        assert res_62_sol._same_line_match("gpt-6.2-astra") is None
+
+    def test_cross_subfamily_match_within_same_tier(self, sugg):
+        res_sol = Resolver.build(_make_catalog(["p/gpt-6.2-sol"]), sugg)
+        assert res_sol._same_line_match("gpt-6-sol") == "gpt-6.2-sol"
+
+        res_astra = Resolver.build(_make_catalog(["p/gpt-6-astra"]), sugg)
+        assert res_astra._same_line_match("gpt-6.3-astra") == "gpt-6-astra"
+
+    def test_gpt5_unaffected_by_guard(self, sugg):
+        """gpt-5 is outside _is_gpt6_family → no tier guard (gpt-5.5 still fills gpt-5.6-sol)."""
+        res = Resolver.build(_make_catalog(["p/gpt-5.5"]), sugg)
+        assert res._same_line_match("gpt-5.6-sol") == "gpt-5.5"
 
 
 class TestVariantWarnOpencodeFirst:

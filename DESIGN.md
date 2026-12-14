@@ -322,10 +322,13 @@ omo-ai 5.1.48 / engine 2026.10.25-2):
 - omo-ai's internal `engineAvailableModels()` is exact, but needs bun/node and the npm package:
   the recommended install (`curl … get.omo.dev/install.sh`) is one compiled binary with neither.
 
-So omodel takes the catalog from `omo --list-models` (cached 24h as `native-models`, rebuilt by
-`r` / `--refresh-models`, the same as opencode) and filters it to the providers you are **logged
-into**, decided the way the engine decides offline — presence of a credential, never its validity
-(`catalog.native_logins`, run on every load, not cached, so `/login` shows up without a refresh):
+So omodel takes the catalog from `omo --list-models` (cached 24h as `native-models`, auto-invalidated
+whenever `<agent dir>/models-store.json`, `models.json`, or the `omo` binary is newer than the
+cache entry's `fetched_at`, and rebuilt by `r` / `--refresh-models` after running `omo update
+--models` best-effort so new remote catalog entries are pulled first) and filters it to the
+providers you are **logged into**, decided the way the engine decides offline — presence of a
+credential, never its validity (`catalog.native_logins`, run on every load, not cached, so `/login`
+shows up without a refresh):
 
 1. a top-level key of `<agent dir>/auth.json` (keys only; omodel never reads the values);
 2. any env var the engine maps to that provider — the table in `data/native-auth.json`, generated
@@ -376,7 +379,8 @@ would overlap the new session's first), and when `harness_problem` names a reaso
 
 **The other harness's state.** Each harness's refresh touches only its own cache entries: an
 opencode `r` / `--refresh-models` clears everything but `native-models`
-(`cache.clear(keep=…)`), and the native refresh rewrites only that entry.
+(`cache.clear(keep=…)`), and the native refresh runs `omo update --models` best-effort before
+re-listing (`omo --list-models`) and rewrites only `native-models`.
 
 The opencode harness's first save that writes a model into a document with no `[opencode]`
 block (a native-only one, say) inserts the block the same way, so the file keeps its comments. A
@@ -869,11 +873,14 @@ In summary:
   entry's family and hidden when it does not: `kimi-*-thinking` is omo's own family, `big-pickle`
   has none) — and a short trailing digit stays a version
   (`glm-5.1` ≠ `glm-5`); **(2) same-line** —
-  else the **newest connected model of the same `detect_family`** (version-agnostic: `glm-5` →
-  `glm-5.1`; "newest" = highest digit-tuple, ties → first-seen) — except within the coarse
-  `claude-non-opus` family (haiku, sonnet, fable, mythos, …) the substitute must also share the
-  **product-line** token, so a haiku slot is never filled by a sonnet (nor a fable by a mythos) —
-  (`substitute_for=<omo id>`); if that newest same-line model is itself an exactly-available chain
+  else the **newest connected model on the same product line** (`_line_key`: same `detect_family`,
+  version-agnostic: `glm-5` → `glm-5.1`; "newest" = highest digit-tuple, ties → first-seen) —
+  with two line carve-outs: within the coarse `claude-non-opus` family (haiku, sonnet, fable,
+  mythos, …) the substitute must also share the **product-line** token, so a haiku slot is never
+  filled by a sonnet (nor a fable by a mythos), and across the split `gpt-6*` sub-families
+  (`gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.2`, catch-all `gpt-6`) `_line_key` unifies the families and
+  partitions by tier token (`astra`/`sol`/`terra`/`luna`/…), so a missing `gpt-6.3-astra` matches
+  `gpt-6.2-astra` and never `gpt-6.1-terra` — (`substitute_for=<omo id>`); if that newest same-line model is itself an exactly-available chain
   entry, this entry is **skipped** (deferred to that model's own exact row) — never demoted to an
   *older* same-line model (so an unavailable `minimax-m3` resolves to the newest `minimax-m2.7` you
   have, not an older `minimax-m2.5`); **(3) else hidden** (neither exact nor same-line

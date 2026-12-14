@@ -7,6 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Native harness (`--harness native`) now invalidates its cached `omo --list-models` snapshot when
+  `omo`'s `models-store.json`, `models.json`, or the `omo` binary updates, and `r` /
+  `--refresh-models` runs `omo update --models` best-effort before re-listing so newly published
+  remote models (such as `gpt-6.3-astra`) appear immediately.
+- Missing GPT-6 recommendations (such as `gpt-6.3-astra`) no longer fall back across GPT-6 tiers
+  to `gpt-6.1-terra`; same-line substitution now matches within the same tier (`astra`, `sol`,
+  `terra`, `luna`) across omo's split `gpt-6*` families.
 - `omodel show` (prose) and `omodel --print` now show retired `deep-low` / `deep-high` category
   keys under their canonical `deep` name, matching `omodel show --json` and the TUI.
 
