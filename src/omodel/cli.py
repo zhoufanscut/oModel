@@ -516,7 +516,7 @@ _found_conflict: bool | None = None
 _harness: str = DEFAULT_HARNESS
 
 
-def _harness_unavailable_message(exc: BaseException) -> str:
+def _harness_unavailable_message(exc: BaseException | str) -> str:
     msg = str(exc)
     if _harness == "native":
         return f"{msg} (pass --harness opencode for the OpenCode plugin)"
@@ -1866,7 +1866,7 @@ def _cmd_check(config_override: str | None) -> int:
     # other verb refuses on this config (the legacy path, a stranded `[senpi]`, no native data).
     problem = harness_problem(config_override, _harness, all_suggestions)
     if problem is not None:
-        print(f"[check] {_harness} unavailable: {problem}")
+        print(f"[check] {_harness} unavailable: {_harness_unavailable_message(problem)}")
         return EXIT_OK
     suggestions = all_suggestions.for_harness(_harness)
 

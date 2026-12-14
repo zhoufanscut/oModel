@@ -642,6 +642,8 @@ class TestNativeCli:
         assert "--harness opencode" in payload["message"]
         assert cli.main(["--print", "--config", legacy]) == 3
         assert "--harness opencode" in capsys.readouterr().err
+        assert cli.main(["--check", "--config", legacy]) == 0
+        assert "--harness opencode" in capsys.readouterr().out
 
     def test_catalog_failure_retry_hint_by_harness(self, native_env, capsys, monkeypatch):
         _stub_omo(monkeypatch, returncode=1)

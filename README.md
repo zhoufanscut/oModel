@@ -13,23 +13,23 @@ correct `provider/` prefix and a valid variant, then writes it back to omo's con
 comments and commented-out config, is kept verbatim (timestamped backups each save).
 
 ```
- oModel [native]: chatgpt-subscription · anthropic-subscription · zai
+ oModel [native]: chatgpt-subscription · openai · opencode · zai
 ┌──────────────────────────────┐┌──────────────────────────────────────────────────┐
-│ MAIN                         ││ main (OmO Native)                                │
+│ MAIN                         ││ main                                             │
 │   main                       ││ model: chatgpt-subscription/gpt-6.3-astra        │
-│ AGENTS                       ││ reasoning: medium                                │
+│ AGENTS                       ││ variant: medium                                  │
 │   explore                    ││ ctx 272k · reasoning · image                     │
-│   oracle                     │└──────────────────────────────────────────────────┘
-│   librarian                  │┌──────────────────────────────────────────────────┐
+│   librarian                  │└──────────────────────────────────────────────────┘
+│   plan-consultant            │┌──────────────────────────────────────────────────┐
 │   plan-reviewer              ││ ● chatgpt-subscription/gpt-6.3-astra (medium)    │
 │   omo-native-code-reviewer   ││   openai/gpt-6.3-astra (medium)                  │
 │   omo-native-qa-executor     ││   opencode/gpt-6.3-astra (medium)                │
-│   omo-native-gate-reviewer   ││   anthropic-subscription/claude-opus-5 (max)     │
+│   omo-native-gate-reviewer   ││   opencode/claude-opus-5 (max)                   │
 │ CATEGORIES                   ││   zai/glm-5.3                                    │
 │   visual-engineering      ▂▂ ││ + add model…                                     │
+│   architect                  ││                                                  │
 │   ultrabrain                 ││                                                  │
 │   deep                       ││                                                  │
-│   architect                  ││                                                  │
 └──────────────────────────────┘│                                                  │
 ┌─ PRESETS ────────────────────┐│                                                  │
 │ ● 1 daily                    ││                                                  │
