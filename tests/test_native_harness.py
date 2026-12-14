@@ -755,3 +755,27 @@ def test_show_prose_loads_the_catalog_once_and_reports_once(native_env, capsys, 
     err = capsys.readouterr().err
     assert len(calls) == 1
     assert err.count("exited with code 1") == 1 and "[warn]" not in err
+
+
+def test_native_print_and_show_prose_canonicalize_retired_categories(native_env, capsys):
+    raw = json.dumps({
+        "[opencode]": {"agents": {}, "categories": {}},
+        "[native]": {
+            "agents": {},
+            "categories": {
+                "deep-high": {"model": "chatgpt-subscription/gpt-6.3-astra", "reasoning": "medium"},
+                "deep-low": {"model": "openai/gpt-6.2-astra", "reasoning": "low"},
+            },
+        },
+    })
+    native_env.write_text(raw, encoding="utf-8")
+
+    for argv in (
+        ["--harness", "native", "--print", "--config", str(native_env)],
+        ["--harness", "native", "show", "--config", str(native_env)],
+    ):
+        assert cli.main(argv) == 0
+        out = capsys.readouterr().out
+        assert "  deep: chatgpt-subscription/gpt-6.3-astra  variant=medium" in out
+        assert "deep-low" not in out and "deep-high" not in out
+    assert native_env.read_text(encoding="utf-8") == raw

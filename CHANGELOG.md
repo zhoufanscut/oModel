@@ -5,6 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `omodel show` (prose) and `omodel --print` now show retired `deep-low` / `deep-high` category
+  keys under their canonical `deep` name, matching `omodel show --json` and the TUI.
+
 ## [0.8.7] — 2026-12-14
 
 ### Changed

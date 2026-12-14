@@ -1752,32 +1752,37 @@ def _cmd_restore(config_override: str | None) -> int:
 def _cmd_print(config_override: str | None, session=None) -> int:
     """Resolve current agent/category models from config + suggestions/catalog, print.
 
-    `show` passes its open `session`: its catalog is reused rather than loaded a second time
-    (an uncached failure would re-run opencode/omo), and its catalog error was already reported
-    by `_open_session`, so it is not warned about again."""
-    from omodel.catalog import CatalogUnavailable, load_native
+    `show` passes its open `session`: its catalog and already-loaded, canonicalized config are
+    reused rather than loaded a second time (an uncached failure would re-run opencode/omo), and
+    its catalog error was already reported by `_open_session`, so it is not warned about again."""
+    from omodel.catalog import CatalogUnavailable, NoNativeLogin, load_native
     from omodel.catalog import load as load_catalog
     from omodel.config_io import ConfigParseError, load_config
-    from omodel.session import harness_problem
-
-    problem = harness_problem(config_override, _harness)
-    if problem is not None:
-        print(f"error: {problem}", file=sys.stderr)
-        return EXIT_REJECTED
-    try:
-        cfg, path = load_config(config_override, scaffold=False)  # read-only: create nothing
-    except ConfigParseError as exc:
-        _print_config_parse_error(exc)
-        return EXIT_ERROR
-
-    from omodel.catalog import NoNativeLogin
+    from omodel.session import (
+        canonicalize_categories,
+        harness_problem,
+        managed_root,
+        read_map,
+        read_variant,
+    )
 
     unavailable = f"{'omo' if _harness == 'native' else 'opencode'} unavailable"
     if session is not None:
+        path = session.config_path
+        managed = session.managed
         catalog = session.catalog
         if isinstance(session.catalog_error, NoNativeLogin):
             unavailable = "no omo provider logged in"
     else:
+        problem = harness_problem(config_override, _harness)
+        if problem is not None:
+            print(f"error: {problem}", file=sys.stderr)
+            return EXIT_REJECTED
+        try:
+            cfg, path = load_config(config_override, scaffold=False)  # read-only: create nothing
+        except ConfigParseError as exc:
+            _print_config_parse_error(exc)
+            return EXIT_ERROR
         try:
             catalog = load_native() if _harness == "native" else load_catalog()
         except CatalogUnavailable as exc:
@@ -1786,14 +1791,13 @@ def _cmd_print(config_override: str | None, session=None) -> int:
             catalog = Catalog(available={}, connected=[])
             if isinstance(exc, NoNativeLogin):
                 unavailable = "no omo provider logged in"
+        managed = managed_root(cfg, _harness)
 
     # read_map, not `cfg.get(k, {})` — the default only applies when the key is ABSENT, so a
     # present `"agents": null` (or a truthy non-dict) returned None and tracebacked on .items().
-    from omodel.session import managed_root, read_map, read_variant
-
-    managed = managed_root(cfg, _harness)
     agents_cfg = read_map(managed, "agents")
-    categories_cfg = read_map(managed, "categories")
+    categories_cfg = dict(read_map(managed, "categories"))
+    canonicalize_categories(categories_cfg)
 
     print(f"Config: {path}" + ("  [native]" if _harness == "native" else ""))
     if catalog.connected:

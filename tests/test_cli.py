@@ -171,6 +171,77 @@ class TestPrint:
         assert str(cfg_path) in captured.err
         assert "--restore" in captured.err
 
+    @pytest.mark.parametrize("cats_json,expected_model", [
+        ('{"deep-low": {"model": "openai/gpt-5.5"}}', "openai/gpt-5.5"),
+        ('{"deep-high": {"model": "openai/gpt-5.5"}}', "openai/gpt-5.5"),
+        (
+            '{"deep-low": {"model": "openai/gpt-5.5"}, "deep-high": {"model": "openai/gpt-5.6"}}',
+            "openai/gpt-5.5",
+        ),
+        (
+            '{"deep-high": {"model": "openai/gpt-5.6"}, "deep-low": {"model": "openai/gpt-5.5"}}',
+            "openai/gpt-5.6",
+        ),
+        (
+            '{"deep-low": {"model": "openai/gpt-5.5"}, "deep": {"model": "openai/gpt-6.3-astra"}, "deep-high": {"model": "openai/gpt-5.6"}}',
+            "openai/gpt-6.3-astra",
+        ),
+    ])
+    @pytest.mark.parametrize("argv_prefix", [["--print"], ["show"]])
+    def test_print_and_show_prose_canonicalize_retired_categories(
+        self, tmp_path, capsys, cats_json, expected_model, argv_prefix,
+    ):
+        cfg_path = tmp_path / "oh-my-openagent.jsonc"
+        raw = f'{{"agents": {{}}, "categories": {cats_json}}}\n'
+        _write(cfg_path, raw)
+
+        with _NO_SHELL, patch("shutil.which", return_value=None):
+            rc = cli.main([*argv_prefix, "--config", str(cfg_path)])
+
+        out = capsys.readouterr().out
+        assert rc == 0
+        assert f"  deep: {expected_model}" in out
+        assert "deep-low" not in out
+        assert "deep-high" not in out
+        assert cfg_path.read_text(encoding="utf-8") == raw
+        if argv_prefix == ["--print"]:
+            assert not (tmp_path / ".omodel-presets.json").exists()
+
+    def test_print_and_show_prose_canonicalize_unified_config_read_only(self, tmp_path, capsys):
+        cfg_path = tmp_path / "omo.jsonc"
+        raw = (
+            '// keep\n'
+            '{"[opencode]": {"agents": {}, "categories": {"deep-high": {"model": "openai/gpt-5.6"}, '
+            '"deep-low": {"model": "openai/gpt-5.5"}}}}\n'
+        )
+        _write(cfg_path, raw)
+
+        with _NO_SHELL, patch("shutil.which", return_value=None):
+            rc_print = cli.main(["--print", "--config", str(cfg_path)])
+            out_print = capsys.readouterr().out
+            rc_show = cli.main(["show", "--config", str(cfg_path)])
+            out_show = capsys.readouterr().out
+
+        for rc, out in ((rc_print, out_print), (rc_show, out_show)):
+            assert rc == 0
+            assert "  deep: openai/gpt-5.6" in out
+            assert "deep-low" not in out and "deep-high" not in out
+        assert cfg_path.read_text(encoding="utf-8") == raw
+
+    def test_show_prose_reuses_session_config_without_reloading(self, tmp_path, capsys):
+        cfg_path = tmp_path / "oh-my-openagent.jsonc"
+        _write(cfg_path, '{"agents": {}, "categories": {"deep-low": {"model": "openai/gpt-5.5"}}}\n')
+
+        with _NO_SHELL, patch("shutil.which", return_value=None), \
+             patch("omodel.config_io.load_config", wraps=config_io.load_config) as spy_load:
+            rc = cli.main(["show", "--config", str(cfg_path)])
+
+        out = capsys.readouterr().out
+        assert rc == 0
+        assert spy_load.call_count == 1
+        assert "  deep: openai/gpt-5.5" in out
+        assert "deep-low" not in out
+
 
 # ---------------------------------------------------------------------------
 # --restore
