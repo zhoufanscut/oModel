@@ -5,9 +5,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- OmO Native (`native`) is now the default harness across the CLI, TUI, and `Session.build`,
+  while keeping `t` in the TUI (`native ⇄ opencode`) and `--harness opencode|native` everywhere.
+  Pass `--harness opencode` when targeting the OpenCode plugin or the pre-4.19.3 config path.
+
 ### Fixed
 
-- Native harness (`--harness native`) now invalidates its cached `omo --list-models` snapshot when
+- Native harness (`native`) now invalidates its cached `omo --list-models` snapshot when
   `omo`'s `models-store.json`, `models.json`, or the `omo` binary updates, and `r` /
   `--refresh-models` runs `omo update --models` best-effort before re-listing so newly published
   remote models (such as `gpt-6.3-astra`) appear immediately.

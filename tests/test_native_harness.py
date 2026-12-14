@@ -559,7 +559,7 @@ class TestNativeSession:
         assert not os.path.exists(presets.presets_path(str(native_env)))
         # Reopened: clean, and the opencode harness still sees only its own block.
         assert not session.Session.build(str(native_env), harness="native").is_dirty()
-        oc = session.Session.build(str(native_env))
+        oc = session.Session.build(str(native_env), harness="opencode")
         assert oc.assignment("cat:quick") == ("", None)
 
     def test_rows_use_native_chain_and_providers(self, native_env):
@@ -596,12 +596,71 @@ class TestNativeCli:
             assert payload["harness"] == "native"
             assert payload["providers"] == ["chatgpt-subscription", "opencode", "zai"]
 
-    def test_default_harness_is_opencode(self, native_env, capsys, monkeypatch):
+    def test_default_harness_is_native(self, native_env, capsys, monkeypatch):
+        assert cli.DEFAULT_HARNESS == config_io.DEFAULT_HARNESS == "native"
+        code, payload = _cli_json(["show", "--config", str(native_env), "--json"], capsys)
+        assert code == 0
+        assert payload["harness"] == "native"
+        assert payload["providers"] == ["chatgpt-subscription", "opencode", "zai"]
+
         monkeypatch.setattr(catalog.shutil, "which", lambda *a, **k: None)
         code, payload = _cli_json(["show", "--config", str(native_env), "--json"], capsys)
         assert code == 0
-        assert payload["harness"] == "opencode"
-        assert payload["degraded_reason"] == "opencode is not on PATH"
+        assert payload["harness"] == "native"
+        assert payload["degraded_reason"] == "omo is not on PATH"
+
+    def test_explicit_opencode_harness_both_positions(self, native_env, capsys, monkeypatch):
+        monkeypatch.setattr(catalog.shutil, "which", lambda *a, **k: None)
+        for argv in (["--harness", "opencode", "show"], ["show", "--harness", "opencode"]):
+            code, payload = _cli_json([*argv, "--config", str(native_env), "--json"], capsys)
+            assert code == 0
+            assert payload["harness"] == "opencode"
+            assert payload["degraded_reason"] == "opencode is not on PATH"
+
+    def test_default_native_print_and_explicit_opencode_print(self, native_env, capsys):
+        assert cli.main(["--print", "--config", str(native_env)]) == 0
+        out = capsys.readouterr().out
+        assert f"Config: {native_env}  [native]" in out
+        assert "MAIN:" in out
+
+        assert cli.main(["--harness", "opencode", "--print", "--config", str(native_env)]) == 0
+        out = capsys.readouterr().out
+        assert f"Config: {native_env}  [opencode]" in out
+        assert "sisyphus:" in out
+
+    def test_default_native_refresh_models(self, native_env, capsys):
+        assert cli.main(["--refresh-models"]) == 0
+        assert "Refreshed 5 models across 3 providers" in capsys.readouterr().out
+
+    def test_default_native_legacy_hint_names_opencode(self, capsys):
+        legacy = config_io.legacy_config_path()
+        os.makedirs(os.path.dirname(legacy), exist_ok=True)
+        with open(legacy, "w") as f:
+            f.write('{"agents": {}}')
+        code, payload = _cli_json(["show", "--config", legacy, "--json"], capsys)
+        assert (code, payload["error"], payload["harness"]) == (3, "harness_unavailable", "native")
+        assert "--harness opencode" in payload["message"]
+        assert cli.main(["--print", "--config", legacy]) == 3
+        assert "--harness opencode" in capsys.readouterr().err
+
+    def test_catalog_failure_retry_hint_by_harness(self, native_env, capsys, monkeypatch):
+        _stub_omo(monkeypatch, returncode=1)
+        assert cli.main(["show", "--config", str(native_env)]) == 0
+        err = capsys.readouterr().err
+        assert "`omodel --refresh-models` retries it." in err
+
+        def which_oc(name, *a, **k):
+            return "/usr/bin/opencode" if name == "opencode" else None
+
+        monkeypatch.setattr(catalog.shutil, "which", which_oc)
+        monkeypatch.setattr(
+            catalog.subprocess,
+            "run",
+            lambda *a, **k: types.SimpleNamespace(returncode=1, stdout="", stderr=""),
+        )
+        assert cli.main(["show", "--harness", "opencode", "--config", str(native_env)]) == 0
+        err = capsys.readouterr().err
+        assert "`omodel --refresh-models --harness opencode` retries it." in err
 
     def test_set_and_variant_guard(self, native_env, capsys):
         base = ["--harness", "native", "--config", str(native_env), "--json"]
@@ -689,7 +748,7 @@ def test_run_app_restarts_on_the_harness_t_asked_for(monkeypatch):
     from omodel import app as app_mod
 
     seen = []
-    results = iter([("harness", "native"), ("harness", "opencode"), None])
+    results = iter([("harness", "opencode"), ("harness", "native"), None])
 
     class _Fake:
         def __init__(self, harness):
@@ -699,8 +758,31 @@ def test_run_app_restarts_on_the_harness_t_asked_for(monkeypatch):
             return next(results)
 
     monkeypatch.setattr(app_mod, "create_app", lambda path, harness: _Fake(harness))
-    app_mod.run_app("/x", "opencode")
-    assert seen == ["opencode", "native", "opencode"]
+    app_mod.run_app("/x")
+    assert seen == ["native", "opencode", "native"]
+
+
+def test_default_session_build_and_create_app_use_native_and_t_switches(native_env):
+    from textual.widgets import Static
+
+    from omodel import app as app_mod
+
+    s = session.Session.build(str(native_env))
+    assert s.harness == "native"
+
+    app = app_mod.create_app(str(native_env))
+    assert app.session.harness == "native"
+
+    async def _run():
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            text = str(app.query_one("#providers", Static).render())
+            assert text.startswith("oModel [native]: chatgpt-subscription")
+            await pilot.press("t")
+            await pilot.pause()
+
+    asyncio.run(_run())
+    assert app.return_value == ("harness", "opencode")
 
 
 # ---------------------------------------------------------------------------
@@ -906,7 +988,7 @@ def test_opencode_writes_into_a_native_only_file_go_to_the_opencode_block(
     cfg_path = tmp_path / "omo.jsonc"
     native = {"agents": {"explore": {"model": "zai/glm-5.3"}}}
     cfg_path.write_text(json.dumps({block: native}))
-    s = session.Session.build(str(cfg_path))
+    s = session.Session.build(str(cfg_path), harness="opencode")
     assert s.scope == "opencode"
     s.set_model("agent:sisyphus", "opencode", "claude-haiku-5-5", "high")
     s.save()

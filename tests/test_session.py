@@ -203,7 +203,7 @@ class TestConstruction:
         _write(cfg_path, VALID_CONFIG)
         with patch("shutil.which", return_value="/usr/bin/opencode"), \
              patch("subprocess.run", return_value=_mock_run("opencode/glm-5\nzhipuai/glm-5\n")):
-            s = Session.build(str(cfg_path))
+            s = Session.build(str(cfg_path), harness="opencode")
         assert s.resolver is not None
         assert s.catalog.connected == ["opencode", "zhipuai"]
         assert s.degraded is False
@@ -216,10 +216,20 @@ class TestConstruction:
         _write(cfg_path, VALID_CONFIG)
         with patch("shutil.which", return_value=None), \
              patch("subprocess.run", side_effect=AssertionError("must not shell out")):
-            s = Session.build(str(cfg_path))
+            s = Session.build(str(cfg_path), harness="opencode")
         assert s.degraded is True
         assert s.catalog.connected == []
         assert s.resolver is not None
+
+    def test_build_defaults_to_native(self, tmp_path):
+        cfg_path = tmp_path / "omo.jsonc"
+        _write(cfg_path, "{}")
+        with patch("shutil.which", return_value=None), \
+             patch("subprocess.run", side_effect=AssertionError("must not shell out")):
+            s = Session.build(str(cfg_path))
+        assert s.harness == "native"
+        assert s.degraded is True
+        assert s.known_targets()[0] == "main"
 
 
 # ---------------------------------------------------------------------------

@@ -5,33 +5,31 @@
 **what omo suggests + what you already have → pick one → save a clean config.**
 
 Per agent/category, oModel shows omo's fallback chain filtered to the models you can actually
-run (via `opencode models`, or omo's own model list for [OmO Native](#omo-native)) — each as one
+run (via `omo --list-models` × your logins for OmO Native by default, or `opencode models` with
+[`--harness opencode`](#opencode-plugin)) — each as one
 row per serving provider, dedicated providers before gateways. You pick one and it fills in the
 correct `provider/` prefix and a valid variant, then writes it back to omo's config: only the
 `agents`/`categories` blocks are rewritten clean — everything else in the file, including
 comments and commented-out config, is kept verbatim (timestamped backups each save).
 
 ```
- oModel [opencode]: opencode · anthropic · openai
+ oModel [native]: chatgpt-subscription · anthropic-subscription · zai
 ┌──────────────────────────────┐┌──────────────────────────────────────────────────┐
-│ AGENTS                       ││ agent: sisyphus                                  │
-│   sisyphus                   ││ model: anthropic/claude-opus-5                   │
-│     ↳ ultrawork              ││ variant: max                                     │
-│   hephaestus                 ││ ctx 256k · $5/$25 · reasoning · image            │
+│ MAIN                         ││ main (OmO Native)                                │
+│   main                       ││ model: chatgpt-subscription/gpt-6.3-astra        │
+│ AGENTS                       ││ reasoning: medium                                │
+│   explore                    ││ ctx 272k · reasoning · image                     │
 │   oracle                     │└──────────────────────────────────────────────────┘
 │   librarian                  │┌──────────────────────────────────────────────────┐
-│   explore                    ││ ● anthropic/claude-opus-5 (max)                  │
-│   multimodal-looker          ││   opencode/claude-opus-5 (max)                   │
-│   prometheus                 ││   opencode/kimi-k3                               │
-│   metis                      ││   openai/gpt-5.6-sol (medium)                    │
-│   momus                      ││   opencode/gpt-5.6-sol (medium)                  │
-│   atlas                      ││   opencode/glm-5.2  (≈ omo glm-5)                │
-│   sisyphus-junior            ││ + add model…                                     │
-│ CATEGORIES                   ││                                                  │
-│   visual-engineering      ▂▂ ││                                                  │
+│   plan-reviewer              ││ ● chatgpt-subscription/gpt-6.3-astra (medium)    │
+│   omo-native-code-reviewer   ││   openai/gpt-6.3-astra (medium)                  │
+│   omo-native-qa-executor     ││   opencode/gpt-6.3-astra (medium)                │
+│   omo-native-gate-reviewer   ││   anthropic-subscription/claude-opus-5 (max)     │
+│ CATEGORIES                   ││   zai/glm-5.3                                    │
+│   visual-engineering      ▂▂ ││ + add model…                                     │
 │   ultrabrain                 ││                                                  │
 │   deep                       ││                                                  │
-│   artistry                   ││                                                  │
+│   architect                  ││                                                  │
 └──────────────────────────────┘│                                                  │
 ┌─ PRESETS ────────────────────┐│                                                  │
 │ ● 1 daily                    ││                                                  │
@@ -42,16 +40,17 @@ comments and commented-out config, is kept verbatim (timestamped backups each sa
  s save · q quit · ? help                                                    v0.8.0
 ```
 
-`claude-opus-5` is offered twice — once under `anthropic`, once under the `opencode` gateway.
+`gpt-6.3-astra` is offered multiple times — dedicated providers (`chatgpt-subscription`, `openai`)
+before the `opencode` gateway.
 Pick the row and you pick the prefix. (Which providers and models you see are your own; these are
-omo's first-choice ones for this agent. The `▂▂` is the scrollbar — the target list is longer than
-the pane.)
+omo's first-choice ones for this target. The `▂▂` is the scrollbar — the target list is longer
+than the pane.)
 
 ## Requirements
 
 - Python ≥ 3.11 — only for the pipx / uv install; the prebuilt binary bundles its own
-- `opencode` CLI on `PATH` (degrades gracefully if absent)
-- `omo` on `PATH` — only for `--harness native` ([OmO Native](#omo-native))
+- `omo` CLI on `PATH` (default OmO Native harness; degrades gracefully if absent)
+- `opencode` CLI on `PATH` — only for `--harness opencode` ([OpenCode plugin](#opencode-plugin))
 - `bun` — only for `omodel --refresh-omo` (regenerating bundled suggestion data)
 
 ## Installation
@@ -123,21 +122,22 @@ checkout; point it with `--omo-src PATH` or `$OMO_SRC`). See [DESIGN.md](DESIGN.
 ## Usage
 
 ```
-omodel                          # launch the TUI
+omodel                          # launch the TUI (OmO Native by default)
 omodel --config PATH            # use a specific config file
 omodel --restore                # list recent backups and restore one
 omodel --refresh-omo [--omo-src P]  # regenerate bundled suggestion data from an omo checkout
-omodel --refresh-models         # force `opencode models --refresh` + rebuild the local cache
+omodel --refresh-models         # run `omo update --models` + `omo --list-models` and rebuild cache
 omodel --print                  # print current resolved models, no UI
-omodel --check                  # dry-run CI check (exit 0; degrades if opencode absent)
+omodel --check                  # dry-run CI check (exit 0; degrades if omo absent)
 omodel --update [--yes]         # update omodel itself to the latest GitHub release (asks first)
-omodel --harness native         # edit OmO Native, not the OpenCode plugin (also with --print/--check/--refresh-models)
+omodel --harness opencode       # edit the OpenCode plugin instead (also with --print/--check/--refresh-models)
 omodel --version
 ```
 
-opencode's model list and per-model details are cached for 24h under `~/.cache/omodel/`, so
-warm launches are instant. Press `r` in the TUI (or run `omodel --refresh-models`) to force a
-live re-fetch and rebuild the cache.
+Model availability is cached for 24h under `~/.cache/omodel/` (native also invalidates
+automatically when `omo` or its `models-store.json` / `models.json` updates), so warm launches
+are instant. Press `r` in the TUI (or run `omodel --refresh-models`) to force a live re-fetch and
+rebuild the cache.
 
 ### Key bindings (TUI)
 
@@ -150,7 +150,7 @@ live re-fetch and rebuild the cache.
 | `v` | Pick a variant for the current candidate |
 | `a` | Add a custom model (candidates / category row), an `ultrawork` / `compaction` sub-target (agent row), or a new preset holding the current models (presets card) |
 | `r` | Refresh the model list — or, on a preset, rename it |
-| `t` | Switch between opencode and OmO Native (only when nothing is unsaved) |
+| `t` | Switch between OmO Native and OpenCode (only when nothing is unsaved) |
 | `x` | Clear the current agent/category model (on a sub-target or a model row you added: delete the row; on a preset: delete it, after a confirm — never the one you're using) |
 | `u` / `Ctrl+r` | Undo / redo the last edit (in session) |
 | `s` | Save (diff + confirm modal) |
@@ -162,8 +162,9 @@ live re-fetch and rebuild the cache.
 
 1. **What omo suggests** — oModel bundles a snapshot of omo's model requirements, so it needs
    neither an omo checkout nor a network call at runtime.
-2. **What you have** — read live from `opencode models`. The TUI degrades to suggestions-only
-   if `opencode` is absent.
+2. **What you have** — for OmO Native (default), read from `omo --list-models` filtered to your
+   logged-in providers; for `--harness opencode`, read live from `opencode models`. The TUI
+   degrades to suggestions-only if the CLI is absent.
 3. **Pick** — each suggested model you can run is shown as one row per serving provider
    (dedicated providers before gateways). Pick a row and oModel applies the `provider/` prefix
    and a valid variant for you.
@@ -177,27 +178,33 @@ delete one, and `a` (or `Enter` on the last row, `+ add preset…`) to add anoth
 you're looking at — keep as many as you like. First
 run seeds a `default` preset from the config you already have, so your config always matches one
 of your presets — never a state you can't get back to. Nothing is written until you press `s`, and
-then both files are written together; presets live beside your config in `.omodel-presets.json`,
-so a `--config` override keeps its own set.
+then both files are written together; presets live beside your config in `.omodel-presets-native.json`
+(or `.omodel-presets.json` for `--harness opencode`), so a `--config` override keeps its own set.
 
-## OmO Native
+## OmO Native & OpenCode plugin
 
-omo comes in two editions that share `~/.omo/omo.jsonc`: the OpenCode plugin, which reads the
-`[opencode]` section, and OmO Native (the standalone `omo` command), which reads `[native]`.
-oModel edits the OpenCode one unless you ask for native:
+omo comes in two editions that share `~/.omo/omo.jsonc`: **OmO Native** (the standalone `omo`
+command), which reads `[native]` and is oModel's default, and the OpenCode plugin, which reads
+`[opencode]` (`--harness opencode`).
+
+By default you get native's own agents and categories, its suggested models, and the models you
+are logged into in omo (`omo --list-models` limited to the providers you have a login for). There
+is also a `main` target: the model `omo` starts a new session on. It lives in omo's
+`~/.omo/agent/settings.json` and `state.json`, not in `omo.jsonc`; oModel changes only those keys
+and backs both files up first. Native has its own presets (`.omodel-presets-native.json`).
+
+### OpenCode plugin
+
+Pass `--harness opencode` when you want to edit the OpenCode plugin's `[opencode]` section (or
+the pre-4.19.3 `~/.config/opencode/oh-my-openagent.jsonc`):
 
 ```sh
-omodel --harness native                 # the TUI, on native's agents and categories
-omodel --harness native --print         # also --check, --refresh-models, the JSON subcommands
+omodel --harness opencode                 # the TUI, on opencode's agents and categories
+omodel --harness opencode --print         # also --check, --refresh-models, the JSON subcommands
 ```
 
-Under `--harness native` you get native's own agents and categories, its suggested models, and
-the models you are logged into in omo (omo's model list, `omo --list-models`, limited to the
-providers you have a login for). There is also a `main` target: the model `omo` starts a new
-session on. It lives in omo's `~/.omo/agent/settings.json` and `state.json`, not in `omo.jsonc`;
-oModel changes only those keys and backs both files up first. Native has its own presets
-(`.omodel-presets-native.json`). In the TUI, `t` switches between opencode and native when
-nothing is unsaved; the top line shows which one you are editing.
+In the TUI, `t` switches between native and opencode when nothing is unsaved; the top line shows
+which one you are editing.
 
 ## Using oModel from an agent
 
@@ -206,9 +213,9 @@ config — which means it gets the `provider/` prefix, the variant check, the ba
 invariant, same as you do from the TUI.
 
 ```sh
-omodel agent-guide                            # the full contract, written for an agent
-omodel candidates agent:sisyphus --json       # what this agent can run
-omodel set agent:sisyphus opencode/kimi-k3 --dry-run   # preview; drop --dry-run to write
+omodel agent-guide                                       # the full contract, written for an agent
+omodel candidates cat:deep --json                        # what this target can run
+omodel set cat:deep chatgpt-subscription/gpt-6.3-astra --dry-run   # preview; drop --dry-run to write
 ```
 
 (omo revises its suggested models most weeks, so take real ids from `omodel candidates`
@@ -238,10 +245,11 @@ the backup and the preset invariant. Use the `omodel` CLI instead:
     omodel candidates <target> --json         # what a target can run; use a row's `value` verbatim
     omodel set <target> <value> [--variant V] # writes config + presets together
 
-Targets are `agent:<name>`, `agent:<name>.ultrawork`, `agent:<name>.compaction`, `cat:<name>`
-(`omodel targets --json` lists them). Exit 3 means the request was refused — read the message
-and pick another candidate. Exit 1 means omodel failed; stop and report. For OmO Native (the
-`omo` command), add `--harness native` to every command but `agent-guide`.
+Targets are `main`, `agent:<name>`, and `cat:<name>` for OmO Native (default), or `agent:<name>`,
+`agent:<name>.ultrawork`, `agent:<name>.compaction`, and `cat:<name>` with `--harness opencode`
+(`omodel targets --json` lists them). Exit 3 means the request was refused — read the message and
+pick another candidate. Exit 1 means omodel failed; stop and report. To edit the OpenCode plugin
+instead of OmO Native, add `--harness opencode` to every command but `agent-guide`.
 ```
 
 One line of it does the real work: *never hand-edit the file*. Everything else the agent can

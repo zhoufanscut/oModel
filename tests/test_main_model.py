@@ -83,7 +83,7 @@ class TestSession:
         s = _build(main_env)
         assert s.known_targets()[0] == "main" and s.is_known("main")
         assert s.assignment("main") == ("zai/glm-5.3", "high")
-        oc = session.Session.build(str(main_env))
+        oc = session.Session.build(str(main_env), harness="opencode")
         assert not oc.is_known("main") and "main" not in oc.known_targets()
 
     def test_save_touches_only_the_main_keys(self, main_env, tmp_path):
@@ -156,7 +156,7 @@ class TestPresets:
         assert again.store.current().main == {"model": "zai/glm-6"}
 
     def test_main_kept_out_of_the_opencode_presets_file(self, main_env):
-        oc = session.Session.build(str(main_env))
+        oc = session.Session.build(str(main_env), harness="opencode")
         oc.set_model("agent:sisyphus", "a", "c")
         oc.save()
         with open(presets.presets_path(str(main_env))) as f:
@@ -165,13 +165,13 @@ class TestPresets:
 
 class TestCli:
     def test_set_and_refusals(self, main_env, capsys, tmp_path):
-        code, out = _cli_json(["--harness", "native", "set", "main", "zai/glm-5.3", "--variant", "low", "--json"], capsys)
+        code, out = _cli_json(["set", "main", "zai/glm-5.3", "--variant", "low", "--json"], capsys)
         assert code == 0 and out["changed"]
         assert _read(tmp_path / "agent" / "state.json")["modelThinkingLevels"]["zai/glm-5.3"] == "low"
-        code, out = _cli_json(["set", "main", "zai/glm-5.3", "--json"], capsys)
+        code, out = _cli_json(["--harness", "opencode", "set", "main", "zai/glm-5.3", "--json"], capsys)
         assert code == 3 and out["error"] == "unknown_target"
         (tmp_path / "agent" / "settings.jsonc").write_text("{}")
-        code, out = _cli_json(["--harness", "native", "clear", "main", "--json"], capsys)
+        code, out = _cli_json(["clear", "main", "--json"], capsys)
         assert code == 3 and out["error"] == "main_unwritable"
 
     def test_check_reports_shadowing(self, main_env, capsys, tmp_path):

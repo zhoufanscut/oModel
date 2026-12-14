@@ -1156,12 +1156,12 @@ class TestFlagsAreNotSilentlyIgnored:
     def test_json_before_a_subcommand_still_works(self, tmp_path, capsys, monkeypatch):
         """The exact case the `--json` branch of the guard could have broken. `--config`'s rule
         made both orders work; that must survive a guard aimed at a different flag."""
-        from unittest.mock import MagicMock, patch
+        from unittest.mock import patch
 
         config = tmp_path / "c.jsonc"
         config.write_text('{"agents": {}, "categories": {}}\n')
-        result = MagicMock(returncode=0, stdout="opencode/glm-5\n", stderr="")
-        with patch("subprocess.run", return_value=result):
+        with patch("shutil.which", return_value=None), \
+                patch("subprocess.run", side_effect=AssertionError("must not shell out")):
             code = cli.main(["--json", "show", "--config", str(config)])
         assert code == cli.EXIT_OK
         assert json.loads(capsys.readouterr().out)["schema"] == cli.SCHEMA
@@ -1191,7 +1191,7 @@ class TestForceStillReachesTheSubcommands:
         # without — release.yml, which mocks nothing, is where that finally showed up.
         with patch("shutil.which", return_value="/usr/bin/opencode"), \
                 patch("subprocess.run", return_value=result):
-            code = cli.main([*argv, "--config", str(config), "--json"])
+            code = cli.main(["--harness", "opencode", *argv, "--config", str(config), "--json"])
         return code, json.loads(capsys.readouterr().out)
 
     def test_unforced_still_refuses(self, tmp_path, capsys):

@@ -71,8 +71,8 @@ unlimited and the list is dense, so a delete renumbers the rest · u undo / ctrl
 (in-session undo of EVERY edit — set/clear/variant/add-model/add-sub/delete-sub — for mis-press recovery;
 snapshot stack in history.py, also gated to the base screen) · s save
 (diff+confirm) · r refresh (live re-fetch off-thread + rebuild cache; also retries after
-CatalogUnavailable) — EXCEPT on a #presets row, where r RENAMES · t switch harness (opencode ⇄
-native; refused while anything is unsaved; restarts the app on the other harness via run_app;
+CatalogUnavailable) — EXCEPT on a #presets row, where r RENAMES · t switch harness (native ⇄
+opencode; refused while anything is unsaved; restarts the app on the other harness via run_app;
 base-screen-only) · ? help (open HelpModal — the base-screen keys, grouped by pane;
 base-screen-only) ·
 q quit (when dirty: a three-way save & quit / discard / cancel — `s` writes the config AND
@@ -1261,7 +1261,7 @@ class HelpModal(ModalScreen):
             "  a            add / edit a model  (agent: sub-target)",
             "  x            clear (sub-target / added row: delete)",
             "  r            refresh the model list",
-            "  t            switch harness: opencode ⇄ native",
+            "  t            switch harness: native ⇄ opencode",
             "",
             "Presets  (tab to reach)",
             "  enter        switch — banks your edits first",
@@ -3250,7 +3250,9 @@ class OModelApp(App):
         )
 
 
-def create_app(config_path: str | None = None, harness: str = "opencode") -> OModelApp:
+def create_app(
+    config_path: str | None = None, harness: str = config_io.DEFAULT_HARNESS
+) -> OModelApp:
     """Build the session and construct (but do NOT run) an OModelApp — the production wiring,
     factored out of `run_app` so it's directly testable without launching the Textual event loop.
 
@@ -3262,7 +3264,7 @@ def create_app(config_path: str | None = None, harness: str = "opencode") -> OMo
     return OModelApp(session=Session.build(config_path, harness=harness))
 
 
-def run_app(config_path: str | None = None, harness: str = "opencode") -> None:
+def run_app(config_path: str | None = None, harness: str = config_io.DEFAULT_HARNESS) -> None:
     """Build and run OModelApp() for the default (no-subcommand) CLI invocation.
     Called by cli.main(). See create_app() for the construction details.
 

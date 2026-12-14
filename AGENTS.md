@@ -11,13 +11,14 @@ it) when working **on this repository's source**.
 ## What this is
 
 `omodel` is a Textual TUI that sets models in omo's config (OMO's per-agent / per-category config):
-`~/.omo/omo.jsonc` on omo 4.19.3+, where the assignments live under `"[opencode]"`, falling back to
-the pre-4.19.3 `~/.config/opencode/oh-my-openagent.jsonc`. See DESIGN §Config scope.
+`~/.omo/omo.jsonc` on omo 4.19.3+, where OmO Native (the default harness) edits `"[native]"`
+plus the `main` session model (`~/.omo/agent/settings.json`), and `--harness opencode` edits
+`"[opencode]"` (falling back to the pre-4.19.3 `~/.config/opencode/oh-my-openagent.jsonc`). See
+DESIGN §Config scope.
 Core flow: **what omo suggests + what you already have → pick one → save a clean config.**
-It bundles a snapshot of omo's model requirements and reads live availability from the `opencode` CLI;
-neither an omo checkout nor a network call is needed at runtime. `--harness native` edits OmO
-Native's `"[native]"` block instead (the standalone `omo` command; availability from
-`omo --list-models` × omo logins) — see DESIGN §Harnesses.
+It bundles a snapshot of omo's model requirements and reads live availability from `omo --list-models`
+× omo logins (or `opencode` CLI with `--harness opencode`); neither an omo checkout nor a network
+call is needed at runtime. See DESIGN §Harnesses.
 
 ## Commands
 
@@ -36,21 +37,23 @@ pytest tests/test_catalog_parse.py::TestVerboseParsing -v    # one class
 pytest tests/test_detect_family.py::TestBundledSuggestionsLoad::test_11_agents -v    # one test
 
 # Run the app / CLI (also `python -m omodel ...`)
-omodel                           # launch TUI
-omodel --check                   # CI-safe dry-run resolve (exit 0; degrades w/o opencode)
+omodel                           # launch TUI (OmO Native by default; `t` switches to opencode)
+omodel --harness opencode        # launch TUI on OpenCode plugin's `[opencode]` block
+omodel --check                   # CI-safe dry-run resolve (exit 0; degrades w/o omo)
 omodel --print                   # resolved models, no UI
 omodel --config /tmp/x.jsonc     # ALWAYS use a temp path when testing saves
 omodel --update --json           # newer omodel? (the only network call; --json never installs)
 
 # Agent surface (JSON + exit codes; see `omodel agent-guide` for the full contract)
 omodel targets --json
-omodel candidates agent:sisyphus --json
-omodel set agent:sisyphus opencode/claude-opus-4-8 --variant max --dry-run --json
+omodel candidates cat:deep --json
+omodel set cat:quick zai/glm-5.3 --variant low --dry-run --json
 omodel apply --json < assignments.json     # batch, ONE save (backup ring holds 20)
 omodel preset use cheap
 
-# Refresh opencode availability: force `opencode models --refresh` + rebuild ~/.cache/omodel
-omodel --refresh-models          # in-TUI equivalent: the `r` key (off-thread)
+# Refresh model availability (`r` key in TUI, off-thread)
+omodel --refresh-models                    # run `omo update --models` + `omo --list-models`
+omodel --harness opencode --refresh-models # force `opencode models --refresh` + rebuild cache
 
 # Regenerate bundled suggestion data (needs bun + an omo checkout; non-fatal if absent)
 OMO_SRC=~/source/oh-my-openagent omodel --refresh-omo
@@ -115,7 +118,8 @@ data/omo-suggestions.json ──────────────► suggesti
   counts toward the 20-snapshot cap).
 - **`presets.py`** — named presets (unlimited, dense list seeded with one `default`), and they ARE
   the working state (decision #17): a leaf like
-  `history.py` (pure data + file IO, no omodel imports) over `<config_dir>/.omodel-presets.json`, so
+  `history.py` (pure data + file IO, no omodel imports) over `<config_dir>/.omodel-presets-native.json`
+  (native) / `<config_dir>/.omodel-presets.json` (opencode), so
   presets follow the **active** config. Exactly one preset is active; **the config on disk always
   equals it** — that invariant drives the rest: edits flow into the active preset (`app.py`'s
   `_projected_store`), `enter` switches (banking your edits into the one you leave), `r` renames,
@@ -158,8 +162,8 @@ data/omo-suggestions.json ──────────────► suggesti
   both the main parser and a shared `parents=` parser with `default=SUPPRESS`, so
   `omodel --config X show` and `omodel show --config X` both work (without SUPPRESS the subparser
   silently clobbers the main parser's value). Two refresh flags, one per data source:
-  `--refresh-omo` (bundled omo suggestions, via `refresh.py`) and `--refresh-models` (opencode
-  availability, via `catalog.refresh()`). `omodel check` (exit 3 on a problem) is deliberately
+  `--refresh-omo` (bundled omo suggestions, via `refresh.py`) and `--refresh-models` (model
+  availability, via `catalog.refresh_native()` or `catalog.refresh()`). `omodel check` (exit 3 on a problem) is deliberately
   distinct from `--check` (always exit 0, CI-safe) — don't merge them.
 - **`refresh.py` + `tools/snapshot_omo.ts`** — maintainer-time regeneration of the bundled data. The
   extractor runs under **bun** (node can't resolve omo's extensionless `.ts` imports).

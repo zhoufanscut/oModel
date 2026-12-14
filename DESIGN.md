@@ -1,7 +1,7 @@
 # oModel — a TUI to quickly set OMO models
 
 > Brand **oModel** · command `omodel` · Python package `omodel` · repo `~/proj/oModel`
-> Self-contained: a published Python package that needs **only Python + the `opencode` CLI** at runtime.
+> Self-contained: a published Python package that needs **only Python + the `omo` (or `opencode`) CLI** at runtime.
 
 ## Core idea (in one breath)
 
@@ -37,9 +37,10 @@ prefix and a valid variant, and saves a clean config.
 - **Python ≥ 3.11** (raised from 3.9 in 0.7.0: 3.9 is end-of-life and 3.10 reaches it in
   Oct 2026). Pin Textual to a release whose own `requires-python` ≤ our floor (verify at lock
   time). Only pipx/uv installs see the floor; the prebuilt binary bundles its own Python.
-- **`opencode` CLI** on `PATH` — the source of "what you have". Degrades gracefully if missing or failing.
-- **`omo` CLI** (OmO Native) on `PATH` — only for `--harness native`, the same role for the
-  `[native]` block (§Harnesses). Same degradation.
+- **`omo` CLI** (OmO Native) on `PATH` — the source of "what you have" by default (`[native]`
+  block, §Harnesses). Degrades gracefully if missing or failing.
+- **`opencode` CLI** on `PATH` — only for `--harness opencode`, the same role for the
+  `[opencode]` block. Same degradation.
 - **No** dependency on a local omo checkout or omo cache at runtime.
 - **No network access at runtime** — with exactly one opt-in exception, `omodel --update`, which
   reaches api.github.com only when that flag is passed (decision #19, §update.py). Launching the
@@ -71,7 +72,7 @@ prefix and a valid variant, and saves a clean config.
 | 17 | Presets | **Named presets ARE the working state** (as many as you keep — seeded with one `default`), in their own pane under `#targets`, stored next to the config (`<config_dir>/.omodel-presets.json` — which follows the config to `~/.omo/`, adopting a stranded pre-4.19.3 store once; §Config scope). Exactly one is **active**, and the invariant is: **the config on disk always equals the active preset — never a fourth, orphan state.** Your edits go into the active preset; `enter` switches (a replace, banking your edits into the one you leave); `a` adds one holding the current models (as does `enter` on the trailing `+ add preset…` row) — it is row-blind and never overwrites; `r` renames; `x` refuses on the active one (so you can never reach zero). **One write rule: only `s` touches disk, and it writes BOTH files** — so quitting without saving discards both in lockstep and the invariant survives. See §presets.py. |
 | 18 | Agent surface | **omodel is a tool an LLM agent can call**, not only a TUI a human drives: JSON subcommands (§CLI) over a headless `session.py` that `app.py` and `cli.py` BOTH edit through. The alternative — leaving the CLI read-only — was rejected because an agent asked to change a model would then hand-edit `oh-my-openagent.jsonc`, bypassing provider prefixing, variant validity, the GPT-only lock, the backup and the preset invariant: exactly the failure mode oModel exists to prevent. So the extraction is the point, and the verbs are the cheap part. `session.py` must never import Textual (cli.py's lazy-import discipline depends on it). |
 | 19 | Self-update | **`omodel --update` updates the program, on demand, after asking.** A flat flag, not a subcommand: the subcommands are the agent surface (#18), and this one edits no config and is not a model change. No launch-time version check and no background poll — decision #1's "self-contained, no runtime coupling" covers the network too, and a TUI that phones home on every start to say "0.3.1 is out" has spent a socket timeout on the path where the user wanted a model picker. It **confirms before swapping** (like `--restore`), which is why there is no `--update-check`: declining is the check, `--json`/no-TTY decline by construction, `--yes` is the one way to mean it. Only the **standalone binary** is replaced in place (download → published sha256 → **run the new binary and require the release's version back** → `os.replace`); pipx/uv/pip/source installs get a tag-pinned command and exit 3, because writing into a tree another package manager owns is how you end up with a venv and no way back. The rejected alternative — "just re-run `install.sh`" — works, but is unfindable from inside the tool and re-downloads with no version comparison at all. See §update.py. |
-| 20 | Harnesses | **One harness per session: `--harness opencode` (default) or `native`** (OmO Native, the `omo` command). Native edits `"[native]"` with its own targets, catalog (`omo --list-models` × logins), cache key and presets file; the opencode path is unchanged. In the TUI, `t` switches harness — only with nothing unsaved, by restarting the app on the other harness, so no undo history, row cache or preset index crosses over. See §Harnesses. |
+| 20 | Harnesses | **One harness per session: `--harness native` (default) or `opencode`** (OpenCode plugin). Native (OmO Native, the `omo` command) edits `"[native]"` with its own targets, catalog (`omo --list-models` × logins), cache key and presets file; `--harness opencode` edits `"[opencode]"` (or legacy root). In the TUI, `t` switches harness — only with nothing unsaved, by restarting the app on the other harness, so no undo history, row cache or preset index crosses over. See §Harnesses. |
 
 ## Data sources
 
@@ -284,7 +285,7 @@ omo ships two editions that read the same `~/.omo/omo.jsonc`: the **OpenCode plu
 `[opencode]` block, everything above) and **OmO Native** — the standalone `omo` command
 (`omo-ai`), whose engine (senpi) folds **root → `"[native]"`** and never reads `[opencode]`
 (`omo-config-core/src/loader/resolution.ts`). omodel edits one harness per session, chosen by
-`--harness opencode|native` (default `opencode`, so every existing command is unchanged) or the
+`--harness native|opencode` (default `native`) or the
 TUI's `t` key. Everything harness-specific hangs off that one choice:
 
 | | opencode | native |
@@ -362,8 +363,8 @@ refresh that fails for any other reason keeps the one you had.
 (`catalog.NATIVE_LADDER`: `off … max`) and for a non-thinking one offers nothing. The CLI's
 `bad_variant` guard therefore only refuses a value off the ladder on a thinking model.
 
-**Config.** Native needs the unified file: `--harness native` on the legacy config PATH is refused
-(`harness_unavailable`). The check is by path, not by `scope_of`, so the legacy file is refused
+**Config.** Native needs the unified file: native (the default) on the legacy config PATH is refused
+(`harness_unavailable`, with a `--harness opencode` hint on CLI surfaces). The check is by path, not by `scope_of`, so the legacy file is refused
 even if a `[native]` block was added to it by hand. Also refused: a document with the
 pre-rename `"[senpi]"` block and no `"[native]"`. omo reads `[senpi]` as native only until a
 `[native]` exists, then drops it whole (omo-config-core `canonicalizeLegacyHarnessBlocks`), so the
@@ -462,10 +463,10 @@ omodel --config PATH            # use a specific config file
 omodel --restore                # list recent backups (newest 10) and restore one
 omodel --refresh-omo [--omo-src P]  # regenerate bundled suggestion data from an omo checkout (bun required)
 omodel --print                  # print current resolved agent/category models, no UI
-omodel --check                  # dry-run: resolve candidate lists for every target, exit 0 (CI-safe; degrades to suggestions-only if `opencode` absent)
-omodel --refresh-models         # force `opencode models --refresh` + rebuild the ~/.cache/omodel cache
-omodel --harness native ...     # edit OmO Native's `[native]` block instead (TUI, --print, --check,
-                                #   --refresh-models, every subcommand; §Harnesses). `t` in the TUI.
+omodel --check                   # dry-run: resolve candidate lists for every target, exit 0 (CI-safe; degrades to suggestions-only if `omo` absent)
+omodel --refresh-models         # run `omo update --models` + `omo --list-models` and rebuild the ~/.cache/omodel cache
+omodel --harness opencode ...   # edit OpenCode's `[opencode]` (or legacy root) block instead (TUI, --print,
+                                #   --check, --refresh-models, every subcommand; §Harnesses). `t` in the TUI.
 omodel --update [--yes] [--force]   # update omodel ITSELF from its GitHub releases (asks first)
 omodel --version
 ```
@@ -581,9 +582,11 @@ resolves the parent via `abspath` — `dirname("x.jsonc") == ""` used to crash `
 
 ## Layout (approved)
 
-Captured from a real 84×28 render (`OModelApp.run_test`), not drawn — the pane widths, the row
-formats and the detail pane's line split are what the code actually emits. Providers/models are
-omo's own first-choice ones for `sisyphus`, so the picture names no particular user's setup.
+Captured from a real 84×28 render (`OModelApp.run_test`) on the `--harness opencode` view,
+not drawn — the pane widths, the row formats and the detail pane's line split are what the code
+actually emits (the default `native` harness starts with `oModel [native]:` and leads `#targets`
+with `MAIN` / `main`). Providers/models are omo's own first-choice ones for `sisyphus`, so the
+picture names no particular user's setup.
 
 ```
  oModel [opencode]: opencode · anthropic · openai
@@ -1790,8 +1793,8 @@ dependency added here would ship inside the very binary this replaces.
    value, the palette *inside* agents/categories gone but comments *outside* them preserved verbatim,
    a `.backup/<ts>.jsonc` snapshot exists (verbatim original); a second
    save adds a second snapshot and `--restore` lists them newest-first.
-8. **Live:** machine with `opencode`, no omo source → `omodel` launches, lists from `opencode models`,
-   edits + saves a clean file OMO reloads.
+8. **Live (`--harness opencode`):** machine with `opencode`, no omo source → `omodel --harness opencode`
+   launches, lists from `opencode models`, edits + saves a clean file OMO reloads.
 9. **Presets — the working state (Pilot + unit):** against a temp `--config`, launch with no
    presets file → preset 1 is seeded from the config, named `default`, marked `●`, **nothing is
    written**, and `q` exits without a prompt. Set a model → the active preset carries it; `s` →

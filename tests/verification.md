@@ -34,13 +34,13 @@ pyinstaller --onefile --name omodel \
 python tests/smoke_tui.py ./dist/omodel
 ```
 
-**Real-config safety:** `--check` degrades to suggestions-only when `opencode` is absent;
+**Real-config safety:** `--check` degrades to suggestions-only when `omo` is absent;
 it never writes the live config. Use `--config /tmp/omodel-test.jsonc` if `--check`
 requires a config path. The TUI smoke script supplies its own temporary config, HOME and cache.
 
 **Pass criteria:** exit 0 for `--version`, `--check` and the TUI smoke; no ImportError or
 `importlib.resources` error for the bundled `omo-suggestions.json`. The smoke must capture the
-`oModel [opencode]:` header and quit cleanly with `q`; the headless flags alone do not import
+`oModel [native]:` header and quit cleanly with `q`; the headless flags alone do not import
 Textual's platform driver.
 
 ---
@@ -227,7 +227,7 @@ re-loads correctly.
 opencode models | head -5    # confirm models visible
 
 # Launch TUI against a TEMP config (never the live config during testing):
-python -m omodel --config /tmp/omodel-live-test.jsonc
+python -m omodel --harness opencode --config /tmp/omodel-live-test.jsonc
 
 # Manual steps in the TUI:
 #   1. Verify the header reads `oModel [opencode]:` + the connected provider list (NO "cached … · r to refresh" suffix)
@@ -319,7 +319,7 @@ writes `/tmp/.omodel-presets.json` and never touches `~/.config/opencode/`.
 
 ---
 
-## Check 10 — Agent surface (decision #18)
+## Check 10 — Agent surface (decision #18, `--harness opencode`)
 
 **Goal:** an LLM agent can inspect and change models without the TUI, gets the same guards, and
 can read the contract from the shipped binary.
@@ -331,7 +331,7 @@ python -m pytest tests/test_session.py tests/test_cli.py tests/test_agent_surfac
 # Live, against a TEMP config (never the real one). Source the UNIFIED config on omo 4.19.3+;
 # `~/.config/opencode/oh-my-openagent.jsonc` is the pre-4.19.3 path and omo has moved it aside.
 cp ~/.omo/omo.jsonc /tmp/omodel-agent.jsonc   # pre-4.19.3: ~/.config/opencode/oh-my-openagent.jsonc
-C="--config /tmp/omodel-agent.jsonc"
+C="--harness opencode --config /tmp/omodel-agent.jsonc"
 
 omodel show $C --json | jq '.degraded, .active_preset'
 omodel candidates agent:sisyphus $C --json | jq -r '.candidates[].value'
@@ -385,12 +385,12 @@ Kept here as a manual check because it cannot be a CI test (it needs real concur
 and is inherently racy). Re-run it if locking is ever added — it is the acceptance test.
 
 ```sh
-# 6 concurrent sets on 6 DIFFERENT targets, against a temp config
+# 6 concurrent sets on 6 DIFFERENT targets, against a temp config (`--harness opencode`)
 C=/tmp/omodel-conc.jsonc
 printf '{"agents":{},"categories":{}}' > $C
-omodel set cat:quick opencode/glm-5 --config $C >/dev/null    # materialize the preset first
+omodel --harness opencode set cat:quick opencode/glm-5 --config $C >/dev/null    # materialize the preset first
 for t in agent:sisyphus agent:oracle agent:librarian cat:deep cat:quick cat:artistry; do
-  omodel set "$t" opencode/glm-5 --config $C --json >/dev/null 2>&1 &
+  omodel --harness opencode set "$t" opencode/glm-5 --config $C --json >/dev/null 2>&1 &
 done; wait
 # Count how many of the 6 actually landed:
 python - "$C" <<'PY'
@@ -458,7 +458,7 @@ directory, and **nothing downloaded** — the check runs before the first byte.
 
 ---
 
-## Check 12 — OmO Native harness (`--harness native`)
+## Check 12 — OmO Native harness (default)
 
 Automated (hermetic: `omo` is stubbed, logins come from a tmp agent dir):
 
@@ -470,10 +470,10 @@ Live, against the installed `omo` and a COPY of the config — never the real fi
 
 ```sh
 cp ~/.omo/omo.jsonc /tmp/omo-native.jsonc
-omodel --harness native show --config /tmp/omo-native.jsonc --json
-omodel --harness native set cat:quick <value from candidates> --config /tmp/omo-native.jsonc --json
-omodel --harness native --check --config /tmp/omo-native.jsonc
-omodel --harness native set main <value from candidates main> --config /tmp/omo-native.jsonc --json
+omodel show --config /tmp/omo-native.jsonc --json
+omodel set cat:quick <value from candidates> --config /tmp/omo-native.jsonc --json
+omodel --check --config /tmp/omo-native.jsonc
+omodel set main <value from candidates main> --config /tmp/omo-native.jsonc --json
 ```
 
 **Expected:** `harness: "native"`, `providers` = the providers in `~/.omo/agent/auth.json` (plus
@@ -499,7 +499,7 @@ Expected outcome — every one of the 16 test files passes:
 - `test_session.py` (the headless core both surfaces edit through) and
   `test_agent_surface_integration.py` (the CLI verbs end-to-end over a real temp config)
 - `test_update.py` (`omodel --update` — the swap, and every failure path leaving the binary alone)
-- `test_native_harness.py` (`--harness native` — logins, the `[native]` splice, presets, `t`)
+- `test_native_harness.py` (OmO Native default — logins, the `[native]` splice, presets, `t`)
 - `test_main_model.py` (native's `main` target — omo's `settings.json` / `state.json`)
 - `test_unified_config.py` (the `[opencode]` scope of `~/.omo/omo.jsonc`)
 

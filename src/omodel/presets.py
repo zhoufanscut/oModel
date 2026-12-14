@@ -299,7 +299,7 @@ def adopt(src_config_path: str, dst_config_path: str):
 
     Only ever called for the DEFAULT unified path (see `Session.__post_init__`); pointing
     `--config` at a scratch file must never drag the real presets off to a temp directory."""
-    src, dst = presets_path(src_config_path), presets_path(dst_config_path)
+    src, dst = presets_path(src_config_path, "opencode"), presets_path(dst_config_path, "opencode")
     if os.path.abspath(src) == os.path.abspath(dst):
         return None
     if os.path.exists(dst) or not os.path.isfile(src):

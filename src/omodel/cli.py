@@ -43,6 +43,7 @@ EXIT_OK = 0
 EXIT_ERROR = 1      # operational failure — unwritable path, malformed config
 EXIT_USAGE = 2      # argparse usage error (argparse's own convention)
 EXIT_REJECTED = 3   # rejected by a guard — unknown target, unavailable model, bad variant
+DEFAULT_HARNESS = "native"  # Keep literal here so --version never imports config_io.
 
 
 def main(argv: list | None = None) -> int:
@@ -59,7 +60,7 @@ def main(argv: list | None = None) -> int:
     not a failure: omodel did its work, so this is EXIT_OK and silent."""
     global _found_conflict, _harness
     _found_conflict = None  # per invocation: main() is importable and called repeatedly
-    _harness = "opencode"
+    _harness = DEFAULT_HARNESS
     try:
         code = _main(argv)
         sys.stdout.flush()
@@ -95,7 +96,7 @@ def _main(argv: list | None = None) -> int:
     _Parser.json_errors = "--json" in (sys.argv[1:] if argv is None else argv)
     args = parser.parse_args(argv)
     global _harness
-    _harness = getattr(args, "harness", None) or "opencode"
+    _harness = getattr(args, "harness", None) or DEFAULT_HARNESS
 
     # --version: no imports beyond __init__
     if args.version:
@@ -119,8 +120,8 @@ def _main(argv: list | None = None) -> int:
         from omodel.refresh import refresh
         return refresh(omo_src=args.omo_src)
 
-    # --refresh-models: force opencode upstream re-fetch + rebuild our cache (or, under
-    # --harness native, re-list omo's models)
+    # --refresh-models: update omo's catalogs and re-list (or, under --harness opencode, force
+    # opencode upstream re-fetch + rebuild our cache)
     if args.refresh_models:
         return _cmd_refresh_models()
 
@@ -156,7 +157,7 @@ def _main(argv: list | None = None) -> int:
         _print_config_parse_error(exc)
         return EXIT_ERROR
     except HarnessUnavailable as exc:
-        print(f"error: {exc}", file=sys.stderr)
+        print(f"error: {_harness_unavailable_message(exc)}", file=sys.stderr)
         return EXIT_REJECTED
     return EXIT_OK
 
@@ -306,8 +307,8 @@ def _build_parser() -> argparse.ArgumentParser:
         "--refresh-models",
         action="store_true",
         dest="refresh_models",
-        help="Force `opencode models --refresh` and rebuild the local ~/.cache/omodel cache "
-             "(with --harness native: refresh omo's catalogs and re-run `omo --list-models`).",
+        help="Refresh omo's catalogs and re-run `omo --list-models` to rebuild ~/.cache/omodel "
+             "(with --harness opencode: force `opencode models --refresh`).",
     )
     parser.add_argument(
         "--update",
@@ -337,12 +338,12 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Print the omodel version and exit.",
     )
-    # default=None, not "opencode": the misuse check has to tell an explicit `--harness opencode`
-    # on a verb that ignores it from no flag at all. `_main` reads None as opencode.
+    # default=None, not DEFAULT_HARNESS: the misuse check has to tell an explicit `--harness ...`
+    # on a verb that ignores it from no flag at all. `_main` reads None as DEFAULT_HARNESS.
     parser.add_argument(
-        "--harness", choices=("opencode", "native"), default=None,
-        help="Which omo edition to edit: opencode (the [opencode] block, default) or native "
-             "(OmO Native, the `omo` command — the [native] block).",
+        "--harness", choices=("native", "opencode"), default=None,
+        help="Which omo edition to edit: native (OmO Native, the `omo` command — the [native] "
+             "block, default) or opencode (the [opencode] block).",
     )
 
     # Shared options for every subcommand. `default=SUPPRESS` is load-bearing: without it the
@@ -361,8 +362,8 @@ def _build_parser() -> argparse.ArgumentParser:
         help=f"Emit machine-readable JSON (schema {SCHEMA}).",
     )
     common.add_argument(
-        "--harness", choices=("opencode", "native"), default=argparse.SUPPRESS,
-        help="opencode (default) or native (OmO Native, the `omo` command).",
+        "--harness", choices=("native", "opencode"), default=argparse.SUPPRESS,
+        help="native (OmO Native, the `omo` command, default) or opencode.",
     )
 
     subs = parser.add_subparsers(dest="command", metavar="COMMAND")
@@ -378,10 +379,9 @@ def _build_parser() -> argparse.ArgumentParser:
     subs.add_parser(
         "targets", parents=[common],
         help="List every target id you can set.",
-        description="List every target id omo defines: agent:<name>, its valid "
-                    "agent:<name>.ultrawork / .compaction sub-targets, and cat:<name> — plus "
-                    "`main` (the main session model) under --harness native. "
-                    "Example: omodel targets --json",
+        description="List every target id omo defines: `main` (the main session model, native only), "
+                    "agent:<name> (plus .ultrawork / .compaction under --harness opencode), and "
+                    "cat:<name>. Example: omodel targets --json",
     )
 
     subs.add_parser(
@@ -397,9 +397,9 @@ def _build_parser() -> argparse.ArgumentParser:
         description="List the models a target can be set to — omo's fallback chain filtered to "
                     "what you can actually run, one row per serving provider. Use a row's "
                     "`value` verbatim with `omodel set`. "
-                    "Example: omodel candidates agent:sisyphus --json",
+                    "Example: omodel candidates cat:deep --json",
     )
-    p_cand.add_argument("target", help="Target id, e.g. agent:sisyphus or cat:deep.")
+    p_cand.add_argument("target", help="Target id, e.g. agent:explore, cat:deep, or main.")
 
     subs.add_parser(
         "check", parents=[common],
@@ -416,9 +416,9 @@ def _build_parser() -> argparse.ArgumentParser:
         description="Set a target's model, writing the config and the presets file together. "
                     "Refuses (exit 3) an unknown target, a model no connected provider serves, "
                     "or an invalid variant; --force overrides the last two. "
-                    "Example: omodel set agent:sisyphus opencode/claude-opus-4-7 --variant max",
+                    "Example: omodel set cat:quick zai/glm-5.3 --variant low",
     )
-    p_set.add_argument("target", help="Target id, e.g. agent:sisyphus.")
+    p_set.add_argument("target", help="Target id, e.g. agent:explore, cat:quick, or main.")
     p_set.add_argument("value", help="provider/model, exactly as `candidates` reports it.")
     p_set.add_argument("--variant", metavar="V", help="Variant to write (omit for none).")
     p_set.add_argument("--dry-run", action="store_true", dest="dry_run",
@@ -513,7 +513,14 @@ _found_conflict: bool | None = None
 
 # The harness this invocation edits (`--harness`, either position) — set by `_main`. Stamped on
 # every payload once a session is open, beside `sync_conflict`.
-_harness: str = "opencode"
+_harness: str = DEFAULT_HARNESS
+
+
+def _harness_unavailable_message(exc: BaseException) -> str:
+    msg = str(exc)
+    if _harness == "native":
+        return f"{msg} (pass --harness opencode for the OpenCode plugin)"
+    return msg
 
 
 def _emit(payload: dict, as_json: bool, lines=()) -> None:
@@ -593,7 +600,8 @@ def _open_session(config_override, as_json: bool = False):
             return None, _fail("bad_config", str(exc), True, code=EXIT_ERROR)
         return None, EXIT_ERROR
     except HarnessUnavailable as exc:
-        return None, _fail("harness_unavailable", str(exc), as_json, harness=_harness)
+        return None, _fail("harness_unavailable", _harness_unavailable_message(exc), as_json,
+                           harness=_harness)
     global _found_conflict
     _found_conflict = session.sync_conflict
     if session.adopted_presets:
@@ -617,7 +625,7 @@ def _open_session(config_override, as_json: bool = False):
         # omo answered; a retry changes nothing until you log in.
         print(f"[note] availability is unknown: {session.catalog_error}.", file=sys.stderr)
     elif session.catalog_error is not None:
-        retry = " --harness native" if session.harness == "native" else ""
+        retry = " --harness opencode" if session.harness == "opencode" else ""
         print(
             f"[note] {_tool(session)} is installed but could not be read "
             f"({session.catalog_error}) — availability is unknown; "
@@ -1776,7 +1784,7 @@ def _cmd_print(config_override: str | None, session=None) -> int:
     else:
         problem = harness_problem(config_override, _harness)
         if problem is not None:
-            print(f"error: {problem}", file=sys.stderr)
+            print(f"error: {_harness_unavailable_message(problem)}", file=sys.stderr)
             return EXIT_REJECTED
         try:
             cfg, path = load_config(config_override, scaffold=False)  # read-only: create nothing
@@ -1799,7 +1807,7 @@ def _cmd_print(config_override: str | None, session=None) -> int:
     categories_cfg = dict(read_map(managed, "categories"))
     canonicalize_categories(categories_cfg)
 
-    print(f"Config: {path}" + ("  [native]" if _harness == "native" else ""))
+    print(f"Config: {path}  [{_harness}]")
     if catalog.connected:
         print(f"Providers: {' · '.join(catalog.connected)}")
     else:

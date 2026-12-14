@@ -68,12 +68,14 @@ def _run_cli(argv) -> int:
     """cli.main with `opencode` present and its output stubbed."""
     m = MagicMock()
     m.returncode, m.stdout, m.stderr = 0, MOCK_MODELS_OUTPUT, ""
+    if "--harness" not in argv:
+        argv = ["--harness", "opencode", *argv]
     with patch("shutil.which", return_value="/usr/bin/opencode"), \
          patch("subprocess.run", return_value=m):
         return cli.main(argv)
 
 
-def _open_tui(cfg_path: str, walk: bool = True) -> tuple:
+def _open_tui(cfg_path: str, walk: bool = True, harness: str = "opencode") -> tuple:
     """Open the TUI on `cfg_path` through the production entry point and actually RENDER it.
 
     Returns `(sync_conflict, dirty)`. Constructing the app is not enough for the markup half:
@@ -86,7 +88,7 @@ def _open_tui(cfg_path: str, walk: bool = True) -> tuple:
     result = {}
 
     async def _run():
-        app = create_app(cfg_path)
+        app = create_app(cfg_path, harness=harness)
         async with app.run_test() as pilot:
             await pilot.pause()
             if walk:
@@ -202,7 +204,7 @@ class TestCliWrittenDataRendersInTheTui:
         labels = {}
 
         async def _run():
-            app = create_app(cfg)
+            app = create_app(cfg, harness="opencode")
             async with app.run_test() as pilot:
                 await pilot.pause()
                 cands = app.query_one("#candidates", OptionList)
@@ -268,3 +270,38 @@ class TestSideFilesStayNextToTheConfig:
         ]
         # tmp_path itself holds only `work` (+ conftest's isolated cache/config/data dirs).
         assert "oh-my-openagent.jsonc" not in os.listdir(str(tmp_path))
+
+
+def test_default_native_cli_write_opens_clean_in_the_tui(tmp_path, monkeypatch):
+    """Default (no --harness) CLI write and TUI open both target native and agree on presets."""
+    import os
+
+    from omodel import catalog
+    from omodel.app import create_app
+
+    agent = tmp_path / "agent"
+    agent.mkdir()
+    (agent / "auth.json").write_text(json.dumps({"zai": {}}), encoding="utf-8")
+    monkeypatch.setenv("OMO_CODING_AGENT_DIR", str(agent))
+
+    cfg = tmp_path / "omo.jsonc"
+    cfg.write_text('{\n  "$schema": "https://example/omo.schema.json"\n}\n', encoding="utf-8")
+
+    table = "provider  model    context  max-out  thinking  images\nzai       glm-5.3  200K     128K     yes       no\n"
+    m = MagicMock(returncode=0, stdout=table, stderr="")
+    with patch.object(catalog.shutil, "which", side_effect=lambda n, *a, **k: "/usr/bin/omo" if n == "omo" else None), \
+         patch.object(catalog.subprocess, "run", return_value=m):
+        assert cli.main(["set", "cat:quick", "zai/glm-5.3", "--config", str(cfg)]) == 0
+        assert os.path.exists(tmp_path / ".omodel-presets-native.json")
+
+        state = {}
+
+        async def _run():
+            app = create_app(str(cfg))
+            assert app.session.harness == "native"
+            async with app.run_test() as pilot:
+                await pilot.pause()
+                state["pair"] = (app._sync_conflict, app._is_dirty())
+
+        asyncio.run(_run())
+        assert state["pair"] == (False, False)

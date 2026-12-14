@@ -76,17 +76,17 @@ are not. Every payload carries `"schema": 1`; bump only on a breaking change.
 - **Refusal shape** — `{"schema", "ok": false, "error": <slug>, "message", …context}`. `error`
   slugs are stable: `unknown_target`, `bad_value`, `unavailable`, `bad_variant`, `gpt_only`,
   `unknown_preset`, `active_preset`, `bad_input`, `write_failed`, `harness_unavailable`
-  (`--harness native` on the legacy config path, on a file that still has the pre-rename
+  (`native` — the default — on the legacy config path, on a file that still has the pre-rename
   `"[senpi]"` block and no `"[native]"`, or with bundled data that has no native section — exit
   3; the payload carries `harness`), `bad_config` (the config
   could not be read or parsed — exit 1; the one failure that used to print no payload at all).
 - **`degraded_reason`** (beside `degraded`) — `null` when not degraded; else
-  `"opencode is not on PATH"` (`"omo is not on PATH"` under `--harness native`) or the
+  `"omo is not on PATH"` (`"opencode is not on PATH"` under `--harness opencode`) or the
   `CatalogUnavailable` message (non-zero exit, zero lines, timeout; under native also "no
   logged-in provider found …" when `omo` answered but no listed provider passes the login check).
   Additive — no schema bump.
-- **`harness`** — `"opencode"` or `"native"`, stamped beside `sync_conflict` on every payload once
-  a session is open. Additive — no schema bump.
+- **`harness`** — `"native"` (default) or `"opencode"`, stamped beside `sync_conflict` on every
+  payload once a session is open. Additive — no schema bump.
 - **`degraded`** (on `show`/`candidates`/`check`) — `not catalog.connected`, i.e. availability is
   UNKNOWN. Never omit it: a consumer reading `candidates: []` without it concludes "no models
   exist" rather than "opencode is unreachable". Correspondingly `available` is `null` (not
@@ -176,7 +176,8 @@ commit.
   recreates the legacy file); `unified_config_path()->str`; `legacy_config_path()->str`
   (`$XDG_CONFIG_HOME` applies to the LEGACY path ONLY — `~/.omo` is `$HOME`/`$USERPROFILE` on
   every platform, matching omo);
-  `OPENCODE_BLOCK = "[opencode]"`; `NATIVE_BLOCK = "[native]"`; `HARNESSES`;
+  `OPENCODE_BLOCK = "[opencode]"`; `NATIVE_BLOCK = "[native]"`; `HARNESSES = ("native", "opencode")`;
+  `DEFAULT_HARNESS = "native"`;
   `scope_of(cfg)->"opencode"|"root"` (CONTENT-based, never filename-based);
   `harness_block(cfg, harness="opencode")->str|None`; `managed_root(cfg, harness="opencode")->dict`
   (read, never creates) and `managed_root_for_write(cfg, harness="opencode")->dict`
@@ -204,10 +205,10 @@ commit.
   `adopt_original_backup(src_config_path, dst_config_path)->bool` (copies the pre-omodel pin to
   `<dst>/.backup/original-legacy.jsonc`, leaving the source in place and `original.jsonc` free for
   the first save's pin of the unified config).
-- `app.py`: `class OModelApp(App)` (Textual) + `create_app(config_path=None, harness="opencode")
+- `app.py`: `class OModelApp(App)` (Textual) + `create_app(config_path=None, harness=config_io.DEFAULT_HARNESS)
   ->OModelApp` (the testable construction half — builds catalog/suggestions/resolver/cfg; the
   resolver is built even in CatalogUnavailable degraded mode, over the empty catalog) +
-  `run_app(config_path=None, harness="opencode")->None` (`create_app(...).run()`, restarted on the
+  `run_app(config_path=None, harness=config_io.DEFAULT_HARNESS)->None` (`create_app(...).run()`, restarted on the
   other harness when the app exits with `("harness", <name>)` — the `t` key). Stable widget
   IDs as documented in `app.py`'s docstring. Every cfg mutation routes through `_record`/`_stage_row`
   (which push onto `History`); `u` undo / `ctrl+r` redo; dirtiness is `_is_dirty()` (serialize vs
@@ -280,7 +281,7 @@ commit.
   `adopted_presets`, and (native) `main` (`main_model.MainState`), `main_node` (the live main
   node, held by identity — replace it with `.set_main_node(node)`), `saved_main_fp`;
   `.live_main()->dict|None`; `.main_problem` (property); `.main_is_dirty()`; `.main_diff()->str`;
-  `.save_main()->list` (RAISES); classmethod `build(config_path=None, scaffold=True, harness="opencode")`
+  `.save_main()->list` (RAISES); classmethod `build(config_path=None, scaffold=True, harness=config_io.DEFAULT_HARNESS)`
   (the CLI passes scaffold=False; raises HarnessUnavailable);
   `.managed` (property, the agents/categories-holding node) and `.scope` (property,
   `"opencode"`/`"root"`, surfaced as `config_scope` by `show --json`);
@@ -302,7 +303,7 @@ commit.
   `defaultProvider`/`defaultModel` and the model's `modelThinkingLevels` /
   `modelLastOnThinkingLevels` entries; backs both files up first). No Textual.
 - `cli.py`: `main(argv=None)->int` (console-script entrypoint). Constants `SCHEMA = 1`,
-  `EXIT_OK/ERROR/USAGE/REJECTED = 0/1/2/3` — and those FOUR are the whole range: `main` flushes
+  `EXIT_OK/ERROR/USAGE/REJECTED = 0/1/2/3`, `DEFAULT_HARNESS = "native"` — and those FOUR are the whole range: `main` flushes
   stdout itself and maps a closed one (`… | head`) to `EXIT_OK`, so the interpreter's shutdown
   flush can't add a fifth code (120). See DESIGN §Exit codes. The main parser owns `--yes`,
   `--force` and `--json` for `--update`; because `set`/`apply` (`--force`) and every subcommand

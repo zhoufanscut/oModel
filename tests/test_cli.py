@@ -110,7 +110,7 @@ class TestCheck:
             patch("subprocess.run", return_value=_mock_run(MOCK_MODELS_OUTPUT)),
             patch("shutil.which", return_value="/usr/bin/opencode"),
         ):
-            rc = cli.main(["--check"])
+            rc = cli.main(["--harness", "opencode", "--check"])
 
         captured = capsys.readouterr()
         assert rc == 0
@@ -123,11 +123,32 @@ class TestCheck:
             patch("subprocess.run", side_effect=OSError(8, "Exec format error")),
             patch("shutil.which", return_value="/usr/bin/opencode"),
         ):
-            rc = cli.main(["--check"])
+            rc = cli.main(["--harness", "opencode", "--check"])
         assert rc == 0
 
+    def test_check_default_native_full_and_unrunnable_omo(self, tmp_path, monkeypatch, capsys):
+        agent = tmp_path / "agent"
+        agent.mkdir()
+        (agent / "auth.json").write_text('{"zai": {}}', encoding="utf-8")
+        monkeypatch.setenv("OMO_CODING_AGENT_DIR", str(agent))
+        # Cold cache first so unrunnable `omo` actually invokes subprocess.run and degrades.
+        with (
+            patch("subprocess.run", side_effect=OSError(8, "Exec format error")),
+            patch("shutil.which", side_effect=lambda n, *a, **k: "/usr/bin/omo" if n == "omo" else None),
+        ):
+            assert cli.main(["--check"]) == 0
+        assert "[check] Degraded mode: no omo catalog" in capsys.readouterr().out
+
+        table = "provider  model    context  max-out  thinking  images\nzai       glm-5.3  200K     128K     yes       no\n"
+        with (
+            patch("subprocess.run", return_value=_mock_run(table)),
+            patch("shutil.which", side_effect=lambda n, *a, **k: "/usr/bin/omo" if n == "omo" else None),
+        ):
+            assert cli.main(["--check"]) == 0
+        assert "[check] OK (full mode)" in capsys.readouterr().out
+
     def test_check_degraded_mode(self, capsys):
-        # opencode absent → catalog.load() returns before ever calling subprocess.run.
+        # Neither omo nor opencode on PATH → load_native() returns before calling subprocess.run.
         with _NO_SHELL, patch("shutil.which", return_value=None):
             rc = cli.main(["--check"])
 
@@ -148,7 +169,7 @@ class TestPrint:
         _write(cfg_path, VALID_CONFIG)
 
         with _NO_SHELL, patch("shutil.which", return_value=None):
-            rc = cli.main(["--print", "--config", str(cfg_path)])
+            rc = cli.main(["--harness", "opencode", "--print", "--config", str(cfg_path)])
 
         captured = capsys.readouterr()
         assert rc == 0
@@ -162,7 +183,7 @@ class TestPrint:
         _write(cfg_path, "{ this is not valid json ][")
 
         with _NO_SHELL, patch("shutil.which", return_value=None):
-            rc = cli.main(["--print", "--config", str(cfg_path)])
+            rc = cli.main(["--harness", "opencode", "--print", "--config", str(cfg_path)])
 
         captured = capsys.readouterr()
         assert rc == 1
@@ -196,7 +217,7 @@ class TestPrint:
         _write(cfg_path, raw)
 
         with _NO_SHELL, patch("shutil.which", return_value=None):
-            rc = cli.main([*argv_prefix, "--config", str(cfg_path)])
+            rc = cli.main(["--harness", "opencode", *argv_prefix, "--config", str(cfg_path)])
 
         out = capsys.readouterr().out
         assert rc == 0
@@ -217,9 +238,9 @@ class TestPrint:
         _write(cfg_path, raw)
 
         with _NO_SHELL, patch("shutil.which", return_value=None):
-            rc_print = cli.main(["--print", "--config", str(cfg_path)])
+            rc_print = cli.main(["--harness", "opencode", "--print", "--config", str(cfg_path)])
             out_print = capsys.readouterr().out
-            rc_show = cli.main(["show", "--config", str(cfg_path)])
+            rc_show = cli.main(["--harness", "opencode", "show", "--config", str(cfg_path)])
             out_show = capsys.readouterr().out
 
         for rc, out in ((rc_print, out_print), (rc_show, out_show)):
@@ -234,7 +255,7 @@ class TestPrint:
 
         with _NO_SHELL, patch("shutil.which", return_value=None), \
              patch("omodel.config_io.load_config", wraps=config_io.load_config) as spy_load:
-            rc = cli.main(["show", "--config", str(cfg_path)])
+            rc = cli.main(["--harness", "opencode", "show", "--config", str(cfg_path)])
 
         out = capsys.readouterr().out
         assert rc == 0
@@ -375,6 +396,8 @@ def _agent_cfg(tmp_path):
 
 def _run(argv, stdout=MOCK_MODELS_OUTPUT):
     """Run cli.main with `opencode models` stubbed to `stdout`."""
+    if "--harness" not in argv:
+        argv = ["--harness", "opencode", *argv]
     with patch("shutil.which", return_value="/usr/bin/opencode"), \
          patch("subprocess.run", return_value=_mock_run(stdout)):
         return cli.main(argv)
@@ -394,6 +417,8 @@ def _run_degraded(argv):
     """Run with opencode absent — availability unknown, never a subprocess."""
     import contextlib
     import io
+    if "--harness" not in argv:
+        argv = ["--harness", "opencode", *argv]
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf), \
          patch("shutil.which", return_value=None), _NO_SHELL:
@@ -517,7 +542,7 @@ class TestCheckCommand:
             patch("subprocess.run", side_effect=OSError(8, "Exec format error")),
             patch("shutil.which", return_value="/usr/bin/opencode"),
         ):
-            rc = cli.main(["show", "--config", cfg, "--json"])
+            rc = cli.main(["--harness", "opencode", "show", "--config", cfg, "--json"])
         payload = _json.loads(capsys.readouterr().out)
         assert rc == 0
         assert payload["degraded"] is True

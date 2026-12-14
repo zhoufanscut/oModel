@@ -819,7 +819,7 @@ class TestCliOnAUnifiedConfig:
         agent following an old guide is told the new key instead of just `unknown_target`."""
         path = tmp_path / "omo.jsonc"
         _write(path, CLI_UNIFIED)
-        assert _run_cli(["--config", str(path), "set", retired, "openai/gpt-5.5",
+        assert _run_cli(["--harness", "opencode", "--config", str(path), "set", retired, "openai/gpt-5.5",
                          "--json"]) == cli.EXIT_REJECTED
         out = json.loads(capsys.readouterr().out)
         assert out["error"] == "unknown_target"
@@ -830,7 +830,7 @@ class TestCliOnAUnifiedConfig:
                                      (LEGACY, "oh-my-openagent.jsonc", "root")):
             path = tmp_path / name
             _write(path, text)
-            assert _run_cli(["--config", str(path), "show", "--json"]) == 0
+            assert _run_cli(["--harness", "opencode", "--config", str(path), "show", "--json"]) == 0
             assert json.loads(capsys.readouterr().out)["config_scope"] == expected
 
     def test_apply_lands_every_spelling_in_one_save(self, tmp_path, capsys):
@@ -846,7 +846,7 @@ class TestCliOnAUnifiedConfig:
             "cat:deep": {"model": "openai/gpt-5.5", "variant": "medium"},
         })
         with patch("sys.stdin", io.StringIO(payload)):
-            assert _run_cli(["--config", str(path), "apply", "--json"]) == 0
+            assert _run_cli(["--harness", "opencode", "--config", str(path), "apply", "--json"]) == 0
         assert json.loads(capsys.readouterr().out)["ok"] is True
 
         reloaded, _ = config_io.load_config(str(path))
@@ -865,7 +865,7 @@ class TestCliOnAUnifiedConfig:
         user's history one confirmation at a time."""
         path = tmp_path / "omo.jsonc"
         _write(path, CLI_UNIFIED)
-        argv = ["--config", str(path), "set", "agent:sisyphus", "openai/gpt-5.5", "--json"]
+        argv = ["--harness", "opencode", "--config", str(path), "set", "agent:sisyphus", "openai/gpt-5.5", "--json"]
         assert _run_cli(argv) == 0
         capsys.readouterr()
         after_first = path.read_bytes()

@@ -3462,7 +3462,7 @@ def test_create_app_degraded_mode_add_model_still_works(pilot_config, monkeypatc
 
     monkeypatch.setattr(app_mod.catalog_mod, "load", _raise)
 
-    app = app_mod.create_app(cfg_path)
+    app = app_mod.create_app(cfg_path, harness="opencode")
     assert app.resolver is not None, "create_app must build a resolver even in degraded mode"
 
     async def _run():

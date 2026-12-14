@@ -78,9 +78,11 @@ MAIN_TARGET = "main"
 
 
 class HarnessUnavailable(Exception):
-    """`--harness native` cannot be served for this config: it is the pre-4.19.3 (legacy) path,
-    which OmO Native never reads, or the bundled data has no native section. The CLI refuses with
-    `harness_unavailable` (exit 3); the TUI stays on the harness it has. DESIGN §Harnesses."""
+    """The selected harness cannot be served for this config: under native (the default), the
+    config is the pre-4.19.3 (legacy) path which OmO Native never reads, the file uses `"[senpi]"`
+    without `"[native]"`, or the bundled data has no native section (pass `--harness opencode` for
+    the OpenCode plugin). The CLI refuses with `harness_unavailable` (exit 3); the TUI stays on
+    the harness it has. DESIGN §Harnesses."""
 
 
 def harness_problem(config_path: str | None, harness: str, suggestions=None) -> str | None:
@@ -443,7 +445,10 @@ class Session:
 
     @classmethod
     def build(
-        cls, config_path: str | None = None, scaffold: bool = True, harness: str = "opencode"
+        cls,
+        config_path: str | None = None,
+        scaffold: bool = True,
+        harness: str = config_io.DEFAULT_HARNESS,
     ) -> Session:
         """Load all four data sources and construct a Session — the production wiring, shared by
         `app.create_app()` and every CLI verb.
@@ -458,10 +463,11 @@ class Session:
         `scaffold=False` (the CLI) never creates a missing config just by opening it — see
         `scaffold_text`. The TUI keeps the default and scaffolds at launch.
 
-        `harness="native"` builds the OmO Native session (DESIGN §Harnesses): native's targets,
-        the `omo --list-models` catalog, the `[native]` block. Raises HarnessUnavailable for the
-        legacy config path or a snapshot with no native data — checked BEFORE anything is
-        scaffolded."""
+        `harness="native"` (the default) builds the OmO Native session (DESIGN §Harnesses):
+        native's targets, the `omo --list-models` catalog, the `[native]` block; raises
+        HarnessUnavailable for the legacy config path, an unadopted `[senpi]` block, or a
+        snapshot with no native data — checked BEFORE anything is scaffolded. Pass
+        `harness="opencode"` for the OpenCode plugin's `[opencode]` (or legacy root) config."""
         all_suggestions = suggestions_mod.load()
         problem = harness_problem(config_path, harness, all_suggestions)
         if problem is not None:

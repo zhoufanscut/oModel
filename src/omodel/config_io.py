@@ -63,7 +63,8 @@ OPENCODE_BLOCK = "[opencode]"
 # (`omo-config-core/src/loader/resolution.ts`). omodel edits it only under `--harness native`, and
 # refuses the legacy config PATH (`session.harness_problem`). DESIGN §Harnesses.
 NATIVE_BLOCK = "[native]"
-HARNESSES = ("opencode", "native")
+HARNESSES = ("native", "opencode")
+DEFAULT_HARNESS = "native"
 # omo's other harness blocks (omo-config-core `schema/config.ts`): `[senpi]` is native's
 # pre-rename name, `[codex]` is omo's Codex CLI plugin. Their presence marks a unified document.
 _OTHER_HARNESS_BLOCKS = (NATIVE_BLOCK, "[senpi]", "[codex]")

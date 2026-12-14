@@ -97,9 +97,9 @@ line when a new one does.
   plugin config. omo folds base → `[opencode]`, **last wins**, so a top-level `agents` is legal but
   outranked — which is why oModel always writes the block on a unified document.
   → DESIGN §Config scope
-- **harness** — which omo *edition* a session edits: `opencode` (the OpenCode plugin, the
-  `[opencode]` block — the default) or `native` (**OmO Native**, the standalone `omo` command from
-  `omo-ai`, the `[native]` block). Picked by `--harness` or the TUI's `t`. Not the same as *config
+- **harness** — which omo *edition* a session edits: `native` (**OmO Native**, the standalone
+  `omo` command from `omo-ai`, the `[native]` block — the default) or `opencode` (the OpenCode
+  plugin, the `[opencode]` block). Picked by `--harness` or the TUI's `t`. Not the same as *config
   scope*: scope is the document's shape, harness is which block of it you edit. → DESIGN §Harnesses
 - **the `[native]` block** — OmO Native's block in `~/.omo/omo.jsonc`; its engine folds root →
   `[native]` and never reads `[opencode]`. Its own agents (explore, plan-reviewer…), categories

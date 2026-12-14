@@ -13,7 +13,7 @@ import tempfile
 import termios
 import time
 
-_READY = b"oModel [opencode]:"
+_READY = b"oModel [native]:"
 _TIMEOUT = 30.0
 
 
