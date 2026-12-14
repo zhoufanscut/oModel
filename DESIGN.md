@@ -616,7 +616,7 @@ picture names no particular user's setup.
 │ + add preset…                ││                                                  │
 │                              ││                                                  │
 └───── saved 07-30 · 4 models ─┘└──────────────────────────────────────────────────┘
- s save · q quit · ? help                                                    v0.8.0
+ s save · q quit · ? help                                                    v0.9.0
 ```
 
 Note what the picture is *not*: `#targets` rows carry the target name and nothing else — no

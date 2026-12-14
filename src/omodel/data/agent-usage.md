@@ -133,7 +133,7 @@ Payload shapes (all stamped `"schema": 1` — refuse a major you don't recognise
 
 ```json
 // omodel show --json
-{ "schema": 1, "ok": true, "omodel_version": "0.8.7",
+{ "schema": 1, "ok": true, "omodel_version": "0.9.0",
   "config_path": "/home/you/.omo/omo.jsonc", "config_scope": "opencode",
   "harness": "native", "degraded": false, "degraded_reason": null,
   "providers": ["chatgpt-subscription", "zai"],

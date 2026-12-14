@@ -5,6 +5,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.9.0] — 2026-12-14
+
+OmO Native (`native`) is now oModel's default harness across the TUI, CLI, and `Session.build`.
+If you use the OpenCode plugin (or the pre-4.19.3 config path), pass `--harness opencode` or press
+`t` in the TUI to switch between `native` and `opencode`.
+
+### Highlights
+
+- **OmO Native by default:** plain `omodel`, `--print`, `--check`, `--refresh-models`, and all
+  JSON subcommands now target `"[native]"` in `~/.omo/omo.jsonc` (plus `main` in
+  `~/.omo/agent/settings.json`), with `--harness opencode` hints on legacy-config refusals.
+- **Fresher native model availability:** the cached `omo --list-models` snapshot now
+  auto-invalidates when `omo`, `models-store.json`, or `models.json` updates, and `r` /
+  `--refresh-models` refreshes `omo`'s catalogs before re-listing.
+- **Safer GPT-6 substitution:** missing GPT-6 recommendations now stay within their tier
+  (`astra`, `sol`, `terra`, `luna`) instead of falling back across tiers.
+
 ### Changed
 
 - OmO Native (`native`) is now the default harness across the CLI, TUI, and `Session.build`,

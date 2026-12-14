@@ -37,7 +37,7 @@ comments and commented-out config, is kept verbatim (timestamped backups each sa
 │ + add preset…                ││                                                  │
 │                              ││                                                  │
 └───── saved 07-30 · 4 models ─┘└──────────────────────────────────────────────────┘
- s save · q quit · ? help                                                    v0.8.0
+ s save · q quit · ? help                                                    v0.9.0
 ```
 
 `gpt-6.3-astra` is offered multiple times — dedicated providers (`chatgpt-subscription`, `openai`)
