@@ -456,35 +456,55 @@ class TestPresets:
 
 
 class TestLegacyCategoryAlias:
-    """omo 5.1.111 collapsed `deep-low` and `deep-high` back into one `deep` category and reads
-    either retired key as `deep` (explicit `deep` always wins; when both split keys appear without
-    `deep`, the first in document order wins and the later one is dropped). A config or preset
-    carrying `deep-low` or `deep-high` must land there too."""
+    """omo canonicalizes retired category keys on load (`omo-config-core/src/schema/
+    legacy-category-names.ts`): `deep-low`/`deep-high`/`ultrabrain` → `deep`,
+    `artistry` → `visual-engineering`, `git` → `quick`, and `writing` → `unspecified-low`
+    (explicit canonical always wins; when multiple legacy keys target the same canonical name
+    without an explicit one, the first in document order wins and later ones are dropped). A
+    config or preset carrying any retired key must land there too."""
 
-    @pytest.mark.parametrize("legacy", ["deep-low", "deep-high"])
-    def test_canonicalize_renames_in_place_and_keeps_order(self, legacy):
-        cats = {"quick": {"model": "a/b"}, legacy: {"model": "c/d"}, "writing": {}}
+    @pytest.mark.parametrize(("legacy", "canonical"), [
+        ("artistry", "visual-engineering"),
+        ("deep-low", "deep"),
+        ("deep-high", "deep"),
+        ("git", "quick"),
+        ("ultrabrain", "deep"),
+        ("writing", "unspecified-low"),
+    ])
+    def test_canonicalize_renames_in_place_and_keeps_order(self, legacy, canonical):
+        cats = {"unspecified-high": {"model": "a/b"}, legacy: {"model": "c/d"}, "custom": {}}
         assert session_mod.canonicalize_categories(cats) is True
-        assert list(cats) == ["quick", "deep", "writing"]
-        assert cats["deep"] == {"model": "c/d"}
+        assert list(cats) == ["unspecified-high", canonical, "custom"]
+        assert cats[canonical] == {"model": "c/d"}
 
     @pytest.mark.parametrize("cats", [
         {"deep-low": {"model": "old/x"}, "deep": {"model": "new/y"}, "deep-high": {"model": "old/z"}},
         {"deep": {"model": "new/y"}, "deep-low": {"model": "old/x"}, "deep-high": {"model": "old/z"}},
+        {"ultrabrain": {"model": "old/u"}, "deep": {"model": "new/y"}, "deep-low": {"model": "old/x"}},
     ])
     def test_canonicalize_drops_the_legacy_keys_when_the_new_one_is_set(self, cats):
         assert session_mod.canonicalize_categories(cats) is True
         assert cats == {"deep": {"model": "new/y"}}
 
+    @pytest.mark.parametrize(("legacy", "canonical"), [
+        ("artistry", "visual-engineering"),
+        ("git", "quick"),
+        ("writing", "unspecified-low"),
+    ])
+    def test_canonicalize_prefers_explicit_canonical_over_retired_name(self, legacy, canonical):
+        cats = {legacy: {"model": "old/x"}, canonical: {"model": "new/y"}}
+        assert session_mod.canonicalize_categories(cats) is True
+        assert cats == {canonical: {"model": "new/y"}}
+
     def test_canonicalize_keeps_explicit_deep_position_across_intervening_keys(self):
         cats = {
             "quick": {"model": "a/b"},
             "deep-low": {"model": "old/x"},
-            "writing": {},
+            "unspecified-high": {},
             "deep": {"model": "new/y"},
         }
         assert session_mod.canonicalize_categories(cats) is True
-        assert list(cats) == ["quick", "writing", "deep"]
+        assert list(cats) == ["quick", "unspecified-high", "deep"]
         assert cats["deep"] == {"model": "new/y"}
 
     @pytest.mark.parametrize(("cats", "expected"), [
@@ -496,8 +516,12 @@ class TestLegacyCategoryAlias:
             {"quick": {"model": "a/b"}, "deep-high": {"model": "first/x"}, "deep-low": {"model": "second/y"}},
             ["quick", "deep"],
         ),
+        (
+            {"quick": {"model": "a/b"}, "ultrabrain": {"model": "first/x"}, "deep-low": {"model": "second/y"}},
+            ["quick", "deep"],
+        ),
     ])
-    def test_canonicalize_keeps_first_legacy_when_both_split_keys_exist(self, cats, expected):
+    def test_canonicalize_keeps_first_legacy_when_multiple_aliases_collide(self, cats, expected):
         assert session_mod.canonicalize_categories(cats) is True
         assert list(cats) == expected
         assert cats["deep"] == {"model": "first/x"}
@@ -508,14 +532,18 @@ class TestLegacyCategoryAlias:
         assert session_mod.canonicalize_categories(value) is False
         assert json.dumps(value) == before
 
-    @pytest.mark.parametrize("raw_cats", [
-        '{"deep-low": {"model": "openai/gpt-5.5"}}',
-        '{"deep-high": {"model": "openai/gpt-5.5"}}',
-        '{"deep-low": {"model": "openai/gpt-5.5"}, "deep-high": {"model": "openai/gpt-5.6"}}',
+    @pytest.mark.parametrize(("raw_cats", "expected"), [
+        ('{"deep-low": {"model": "openai/gpt-5.5"}}', {"deep": {"model": "openai/gpt-5.5"}}),
+        ('{"deep-high": {"model": "openai/gpt-5.5"}}', {"deep": {"model": "openai/gpt-5.5"}}),
+        ('{"ultrabrain": {"model": "openai/gpt-5.5"}}', {"deep": {"model": "openai/gpt-5.5"}}),
+        ('{"deep-low": {"model": "openai/gpt-5.5"}, "deep-high": {"model": "openai/gpt-5.6"}}', {"deep": {"model": "openai/gpt-5.5"}}),
+        ('{"artistry": {"model": "openai/gpt-5.5"}}', {"visual-engineering": {"model": "openai/gpt-5.5"}}),
+        ('{"git": {"model": "openai/gpt-5.5"}}', {"quick": {"model": "openai/gpt-5.5"}}),
+        ('{"writing": {"model": "openai/gpt-5.5"}}', {"unspecified-low": {"model": "openai/gpt-5.5"}}),
     ])
-    def test_a_loaded_legacy_deep_reads_as_deep_and_not_dirty(self, tmp_path, raw_cats):
+    def test_a_loaded_legacy_category_reads_as_canonical_and_not_dirty(self, tmp_path, raw_cats, expected):
         s = _session(tmp_path, f'{{"agents": {{}}, "categories": {raw_cats}}}')
-        assert s.cfg["categories"] == {"deep": {"model": "openai/gpt-5.5"}}
+        assert s.cfg["categories"] == expected
         assert s.is_dirty() is False
         assert s.sync_conflict is False
 
@@ -526,8 +554,15 @@ class TestLegacyCategoryAlias:
         reloaded, _ = config_io.load_config(s.config_path)
         assert reloaded["categories"] == {"deep": {"model": "openai/gpt-5.5"}}
 
-    @pytest.mark.parametrize("legacy", ["deep-low", "deep-high"])
-    def test_a_stored_preset_legacy_deep_switches_in_as_deep(self, tmp_path, legacy):
+    @pytest.mark.parametrize(("legacy", "canonical"), [
+        ("artistry", "visual-engineering"),
+        ("deep-low", "deep"),
+        ("deep-high", "deep"),
+        ("git", "quick"),
+        ("ultrabrain", "deep"),
+        ("writing", "unspecified-low"),
+    ])
+    def test_a_stored_preset_legacy_category_switches_in_as_canonical(self, tmp_path, legacy, canonical):
         s = _session(tmp_path)
         s.store.presets.append(presets.Preset(
             name="old", saved_at="2026-10-01T00:00:00Z", agents={},
@@ -535,7 +570,14 @@ class TestLegacyCategoryAlias:
         ))
         s._normalize_store_spelling()
         s.switch_preset(1)
-        assert s.cfg["categories"] == {"deep": {"model": "openai/gpt-5.5"}}
+        assert s.cfg["categories"] == {canonical: {"model": "openai/gpt-5.5"}}
+
+    def test_retired_librarian_is_not_aliased_to_explore_on_load(self, tmp_path):
+        """omo 5.1.170 (#17345) ignores leftover `agents.librarian` overrides rather than aliasing
+        them onto `agents.explore`; omodel must preserve that distinction."""
+        s = _session(tmp_path, '{"agents": {"librarian": {"model": "openai/gpt-5.5"}}, "categories": {}}')
+        assert s.cfg["agents"] == {"librarian": {"model": "openai/gpt-5.5"}}
+        assert s.is_dirty() is False
 
 
 # ---------------------------------------------------------------------------

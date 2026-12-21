@@ -17,7 +17,7 @@ detail that makes those three steps reliable.
 ## Problem
 
 omo's config sets a `model` (and an optional reasoning level) per **agent** (sisyphus,
-hephaestus, oracle, …) and per **category** (deep, quick, writing, …), plus nested sub-models
+hephaestus, oracle, …) and per **category** (deep, quick, visual-engineering, …), plus nested sub-models
 like `sisyphus.ultrawork`. Today the file carries a big hand-curated palette of
 **commented-out alternatives**; switching means hand-editing JSONC and remembering the right
 `provider/` prefix and the right variant. That manual edit is the pain.
@@ -113,7 +113,7 @@ prefix and a valid variant, and saves a clean config.
   everywhere (kimi) or uncached.
 - **What omo suggests (bundled, build-time):** `omo-suggestions.json`, generated from
   `~/source/oh-my-openagent/packages/model-core/src/` (verified importable & serializable under bun:
-  11 agents, 8 categories — the family and `knownVariants` counts are unpinned churn, see
+  10 agents, 5 categories — the family and `knownVariants` counts are unpinned churn, see
   CONTRACTS §Bundled data). Schema the app **consumes**:
   ```json
   { "meta": {"omoVersion":"","omoCommit":"","generatedAt":""},
@@ -176,16 +176,24 @@ last wins (`omo-config-core/src/loader/resolution.ts`), so a top-level `agents` 
 
 ### Retired category names
 
-omo 5.0 had split `deep` into `deep-low` and `deep-high`, and omo 5.1.111 (#16620) collapsed
-both back into one `deep` category. omo canonicalizes `deep-low` and `deep-high` to `deep` on load
-— an explicit `deep` always wins, and when both split keys exist without `deep`, the first in
-document order wins and the later one is dropped — while its startup migration rewrites the file
-(`omo-config-core/src/schema/legacy-category-names.ts`). omodel mirrors the aliases
-(`session.LEGACY_CATEGORY_ALIASES` / `canonicalize_categories`) on the loaded config and on every
-stored preset, **in memory and before the dirtiness baselines**, so `deep-low` / `deep-high` show
-up as `deep` without reading as unsaved work, and older presets switch in on the target omo runs.
-The rename reaches disk with the next save. The CLI refuses `cat:deep-low` and `cat:deep-high` as
-`unknown_target`, with a message naming `cat:deep`.
+omo canonicalizes retired builtin category keys on load (`omo-config-core/src/schema/
+legacy-category-names.ts`): omo 5.1.111 (#16620) collapsed `deep-low` and `deep-high` back into
+`deep`, and omo 5.1.170 (#17343, #17350) retired `artistry` → `visual-engineering`,
+`git` → `quick`, `ultrabrain` → `deep`, and `writing` → `unspecified-low`. An explicit canonical
+key always wins; when multiple legacy keys target the same canonical name without an explicit one
+(for example `ultrabrain` alongside `deep-low` / `deep-high`), the first in document order wins
+and later ones are dropped, while omo's startup migration rewrites the file. omodel mirrors those
+aliases (`session.LEGACY_CATEGORY_ALIASES` / `canonicalize_categories`) on the loaded config and
+on every stored preset, **in memory and before the dirtiness baselines**, so retired category keys
+show up under their current names without reading as unsaved work, and older presets switch in on
+the target omo runs. The rename reaches disk with the next save. The CLI refuses retired category
+targets as `unknown_target`, with a message naming the replacement key.
+
+By contrast, omo 5.1.170 (#17345) retired `librarian` and merged it into `explore` **without**
+aliasing `agents.librarian` on load (`senpi-task/src/agents/omo-config-agents.ts` ignores leftover
+`librarian` overrides so they never overwrite `agents.explore`). omodel keeps `librarian` out of
+config/preset aliasing (`session.RETIRED_AGENT_REPLACEMENTS`), while CLI refusals and
+`omodel check` point callers to `agent:explore`.
 
 ### Backups across the move
 
@@ -291,7 +299,7 @@ TUI's `t` key. Everything harness-specific hangs off that one choice:
 | | opencode | native |
 |---|---|---|
 | Managed block | `"[opencode]"` (or root on a legacy file) | `"[native]"` — unified file only |
-| Targets | `data` top level: 11 agents (+ ultrawork/compaction), 8 categories | `main` (§Main model) + `data.native`: 7 agents, 9 categories (`architect` is native-only); no sub-targets |
+| Targets | `data` top level: 10 agents (+ ultrawork/compaction), 5 categories | `main` (§Main model) + `data.native`: 6 agents, 6 categories (`architect` is native-only); no sub-targets |
 | What you have | `opencode models` | `omo --list-models` × your logins (below) |
 | Variants offered | opencode `--verbose` per model | omo's ladder when the engine lists the model as `thinking: yes` |
 | Presets file | `.omodel-presets.json` | `.omodel-presets-native.json` |
@@ -596,19 +604,19 @@ picture names no particular user's setup.
 │     ↳ ultrawork              ││ variant: max                                     │
 │   hephaestus                 ││ ctx 256k · $5/$25 · reasoning · image            │
 │   oracle                     │└──────────────────────────────────────────────────┘
-│   librarian                  │┌──────────────────────────────────────────────────┐
-│   explore                    ││ ● anthropic/claude-opus-5 (max)                  │
-│   multimodal-looker          ││   opencode/claude-opus-5 (max)                   │
-│   prometheus                 ││   opencode/kimi-k3                               │
-│   metis                      ││   openai/gpt-5.6-sol (medium)                    │
-│   momus                      ││   opencode/gpt-5.6-sol (medium)                  │
-│   atlas                      ││   opencode/glm-5.2  (≈ omo glm-5)                │
-│   sisyphus-junior            ││ + add model…                                     │
-│ CATEGORIES                   ││                                                  │
-│   visual-engineering      ▂▂ ││                                                  │
-│   ultrabrain                 ││                                                  │
+│   explore                    │┌──────────────────────────────────────────────────┐
+│   multimodal-looker          ││ ● anthropic/claude-opus-5 (max)                  │
+│   prometheus                 ││   opencode/claude-opus-5 (max)                   │
+│   metis                      ││   opencode/kimi-k3                               │
+│   momus                      ││   openai/gpt-5.6-sol (medium)                    │
+│   atlas                      ││   opencode/gpt-5.6-sol (medium)                  │
+│   sisyphus-junior            ││   opencode/glm-5.2  (≈ omo glm-5)                │
+│ CATEGORIES                   ││ + add model…                                     │
+│   visual-engineering         ││                                                  │
 │   deep                       ││                                                  │
-│   artistry                   ││                                                  │
+│   quick                      ││                                                  │
+│   unspecified-low            ││                                                  │
+│   unspecified-high           ││                                                  │
 └──────────────────────────────┘│                                                  │
 ┌─ PRESETS ────────────────────┐│                                                  │
 │ ● 1 daily                    ││                                                  │
@@ -621,10 +629,10 @@ picture names no particular user's setup.
 
 Note what the picture is *not*: `#targets` rows carry the target name and nothing else — no
 model/family column beside it, and no `>` cursor glyph (the highlight is Textual styling, which
-a text capture can't show). The `▂▂` is `#targets`' own scrollbar, shown because its 22 rows
-(20 targets + the two disabled section headers) overflow the 18-row pane this capture gives it —
-a live scrollbar, not a reserved gutter (`scrollbar-gutter: stable` is on `#presets` alone, for
-the name-width reason in §presets.py).
+a text capture can't show). Its 18 rows (16 targets + the two disabled section headers) fit the
+18-row pane this capture gives it without scrolling; adding another sub-target or shrinking the
+terminal turns `#targets`' live scrollbar on — not a reserved gutter (`scrollbar-gutter: stable`
+is on `#presets` alone, for the name-width reason in §presets.py).
 
 Each region is a bordered card; the **focused** pane's border brightens to `$primary`, while blurred
 panes use a muted `$surface-lighten-3` border — a theme token (not a literal), chosen over
@@ -1051,7 +1059,7 @@ In summary:
   refresh path writes it):
   `{ "$schema": "https://raw.githubusercontent.com/code-yeongyu/oh-my-openagent/dev/assets/oh-my-opencode.schema.json", "agents": {}, "categories": {} }`
   — valid and minimal; the left pane is populated from the bundled snapshot, so empty maps still show
-  all 11 agents / 8 categories as unset, and only what you set gets written.
+  all 10 agents / 5 categories as unset, and only what you set gets written.
 
 ### `session.py` — the headless core (decision #18)
 - **Purpose:** hold the editable state and perform every mutation, so `app.py` (TUI) and
@@ -1786,7 +1794,7 @@ dependency added here would ship inside the very binary this replaces.
 4. **detect_family parity:** `kimi-k2.5`→`kimi` (no `max`), `k2p5`→`kimi-thinking`, `claude-opus-4-7`
    →`claude-opus` (has `max`), `gpt-5.5`→`gpt-5` (`xhigh`), `glm-5`→`glm` (no `max`),
    `deepseek-v4-pro`→`deepseek` (has `max`).
-5. **Bundled suggestions:** `importlib.resources` loads with no omo checkout; 11 agents, 8 categories.
+5. **Bundled suggestions:** `importlib.resources` loads with no omo checkout; 10 agents, 5 categories.
 6. **Refresh:** checkout + `OMO_SRC` + bun → rewrites data file (meta bumped); no omo/bun → non-fatal.
 7. **Headless UI (Pilot):** select `agent:sisyphus`, set `cand:*` → `deepseek/deepseek-v4-pro`, `s`,
    confirm → re-`json5.load`: model updated, `team_mode`/`experimental`/`claude_code` unchanged by

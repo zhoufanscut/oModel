@@ -835,7 +835,7 @@ class TestNoiseTolerantMatch:
 
 
 class TestLadderControlsAreNotFlagged:
-    """omo pins `off` on librarian/explore/quick, but the heuristic family registry lists only
+    """omo pins `off` on explore/quick, but the heuristic family registry lists only
     effort rungs, so on a cold `--verbose` cache those rows of omo's own were flagged ⚠."""
 
     @pytest.mark.parametrize("variant", ["off", "auto", "OFF"])
@@ -849,8 +849,9 @@ class TestLadderControlsAreNotFlagged:
 
     def test_omo_s_own_off_rows_carry_no_warn(self, sugg):
         res = Resolver.build(_make_catalog(GATEWAY_MODELS), sugg)
-        off_rows = [r for t in ("agent:librarian", "agent:explore", "cat:quick")
+        off_rows = [r for t in ("agent:explore", "cat:quick")
                     for r in res.candidates(t) if r["variant"] == "off"]
+        assert off_rows
         assert all(r["warn"] == [] for r in off_rows), off_rows
 
 

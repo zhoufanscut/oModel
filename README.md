@@ -19,17 +19,17 @@ comments and commented-out config, is kept verbatim (timestamped backups each sa
 │   main                       ││ model: chatgpt-subscription/gpt-6.3-astra        │
 │ AGENTS                       ││ variant: medium                                  │
 │   explore                    ││ ctx 272k · reasoning · image                     │
-│   librarian                  │└──────────────────────────────────────────────────┘
-│   plan-consultant            │┌──────────────────────────────────────────────────┐
-│   plan-reviewer              ││ ● chatgpt-subscription/gpt-6.3-astra (medium)    │
-│   omo-native-code-reviewer   ││   openai/gpt-6.3-astra (medium)                  │
-│   omo-native-qa-executor     ││   opencode/gpt-6.3-astra (medium)                │
-│   omo-native-gate-reviewer   ││   opencode/claude-opus-5 (max)                   │
-│ CATEGORIES                   ││   zai/glm-5.3                                    │
-│   visual-engineering      ▂▂ ││ + add model…                                     │
-│   architect                  ││                                                  │
-│   ultrabrain                 ││                                                  │
+│   plan-consultant            │└──────────────────────────────────────────────────┘
+│   plan-reviewer              │┌──────────────────────────────────────────────────┐
+│   omo-native-code-reviewer   ││ ● chatgpt-subscription/gpt-6.3-astra (medium)    │
+│   omo-native-qa-executor     ││   openai/gpt-6.3-astra (medium)                  │
+│   omo-native-gate-reviewer   ││   opencode/gpt-6.3-astra (medium)                │
+│ CATEGORIES                   ││   opencode/claude-opus-5 (max)                   │
+│   visual-engineering      ▂▂ ││   zai/glm-5.3                                    │
+│   architect                  ││ + add model…                                     │
 │   deep                       ││                                                  │
+│   quick                      ││                                                  │
+│   unspecified-low            ││                                                  │
 └──────────────────────────────┘│                                                  │
 ┌─ PRESETS ────────────────────┐│                                                  │
 │ ● 1 daily                    ││                                                  │

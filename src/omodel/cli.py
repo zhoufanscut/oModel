@@ -766,9 +766,9 @@ def _candidate_payload(session, target: str, index: int, row: dict, current: str
 # ---------------------------------------------------------------------------
 
 def _unknown_target_message(target: str) -> str:
-    """The refusal for a target omo does not define — naming the new key when it is a retired
-    category (`cat:deep-low` / `cat:deep-high` → `cat:deep`), so an agent working from an old
-    guide can recover."""
+    """The refusal for a target omo does not define — naming the replacement when it is a retired
+    category (`LEGACY_CATEGORY_ALIASES`) or retired agent (`RETIRED_AGENT_REPLACEMENTS`), so an
+    agent working from an old guide can recover."""
     from omodel import session as session_mod
 
     msg = f"{target!r} is not a target omo defines — run `omodel targets` for the list."
@@ -777,6 +777,13 @@ def _unknown_target_message(target: str) -> str:
     name = target[len("cat:"):] if target.startswith("cat:") else None
     if name in session_mod.LEGACY_CATEGORY_ALIASES:
         msg += f" omo replaced it with 'cat:{session_mod.LEGACY_CATEGORY_ALIASES[name]}'."
+    parts = session_mod.split_target(target)
+    if parts is not None and parts[0] == "agent" and parts[1] in session_mod.RETIRED_AGENT_REPLACEMENTS:
+        replacement = session_mod.RETIRED_AGENT_REPLACEMENTS[parts[1]]
+        msg += (
+            f" omo retired 'agent:{parts[1]}' and merged it into 'agent:{replacement}' "
+            "(not aliased on load)."
+        )
     return msg
 
 
@@ -1077,9 +1084,17 @@ def _cmd_check_json(config_override, as_json: bool) -> int:
     for target in _all_targets(session):
         row = _assignment_row(session, target)
         if target not in known:
+            msg = f"{row['name']!r} is not an agent/category omo defines"
+            parts = session_mod.split_target(target)
+            if parts is not None and parts[0] == "agent" and parts[1] in session_mod.RETIRED_AGENT_REPLACEMENTS:
+                replacement = session_mod.RETIRED_AGENT_REPLACEMENTS[parts[1]]
+                msg += (
+                    f" — omo retired 'agent:{parts[1]}' and merged it into "
+                    f"'agent:{replacement}' (not aliased on load)"
+                )
             problems.append({
                 "target": target, "problem": "unknown_target",
-                "message": f"{row['name']!r} is not an agent/category omo defines",
+                "message": msg,
             })
             continue
         # `assignment` reads a non-string model as unset so nothing downstream crashes on it —

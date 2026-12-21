@@ -418,7 +418,7 @@ class Resolver:
         if offered:
             return ["variant"] if v not in offered else []
         # The heuristic `family.variants` lists effort rungs only — never `off` or `auto`, the
-        # two ladder controls omo itself suggests (librarian, explore and quick pin `off`). Held
+        # two ladder controls omo itself suggests (explore and quick pin `off`). Held
         # against it, omo's own picks were flagged ⚠ on every cold cache.
         if v in _LADDER_CONTROLS:
             return []
