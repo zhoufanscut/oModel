@@ -192,25 +192,29 @@ class TestPrint:
         assert str(cfg_path) in captured.err
         assert "--restore" in captured.err
 
-    @pytest.mark.parametrize("cats_json,expected_model", [
-        ('{"deep-low": {"model": "openai/gpt-5.5"}}', "openai/gpt-5.5"),
-        ('{"deep-high": {"model": "openai/gpt-5.5"}}', "openai/gpt-5.5"),
+    @pytest.mark.parametrize("cats_json,expected_cat,expected_model,absent_keys", [
+        ('{"deep-low": {"model": "openai/gpt-5.5"}}', "deep", "openai/gpt-5.5", ("deep-low",)),
+        ('{"deep-high": {"model": "openai/gpt-5.5"}}', "deep", "openai/gpt-5.5", ("deep-high",)),
+        ('{"ultrabrain": {"model": "openai/gpt-5.5"}}', "deep", "openai/gpt-5.5", ("ultrabrain",)),
         (
             '{"deep-low": {"model": "openai/gpt-5.5"}, "deep-high": {"model": "openai/gpt-5.6"}}',
-            "openai/gpt-5.5",
+            "deep", "openai/gpt-5.5", ("deep-low", "deep-high"),
         ),
         (
             '{"deep-high": {"model": "openai/gpt-5.6"}, "deep-low": {"model": "openai/gpt-5.5"}}',
-            "openai/gpt-5.6",
+            "deep", "openai/gpt-5.6", ("deep-low", "deep-high"),
         ),
         (
-            '{"deep-low": {"model": "openai/gpt-5.5"}, "deep": {"model": "openai/gpt-6.3-astra"}, "deep-high": {"model": "openai/gpt-5.6"}}',
-            "openai/gpt-6.3-astra",
+            '{"ultrabrain": {"model": "openai/gpt-5.5"}, "deep": {"model": "openai/gpt-6.3-astra"}, "deep-high": {"model": "openai/gpt-5.6"}}',
+            "deep", "openai/gpt-6.3-astra", ("ultrabrain", "deep-high"),
         ),
+        ('{"artistry": {"model": "openai/gpt-5.5"}}', "visual-engineering", "openai/gpt-5.5", ("artistry",)),
+        ('{"git": {"model": "openai/gpt-5.5"}}', "quick", "openai/gpt-5.5", ("git",)),
+        ('{"writing": {"model": "openai/gpt-5.5"}}', "unspecified-low", "openai/gpt-5.5", ("writing",)),
     ])
     @pytest.mark.parametrize("argv_prefix", [["--print"], ["show"]])
     def test_print_and_show_prose_canonicalize_retired_categories(
-        self, tmp_path, capsys, cats_json, expected_model, argv_prefix,
+        self, tmp_path, capsys, cats_json, expected_cat, expected_model, absent_keys, argv_prefix,
     ):
         cfg_path = tmp_path / "oh-my-openagent.jsonc"
         raw = f'{{"agents": {{}}, "categories": {cats_json}}}\n'
@@ -221,9 +225,9 @@ class TestPrint:
 
         out = capsys.readouterr().out
         assert rc == 0
-        assert f"  deep: {expected_model}" in out
-        assert "deep-low" not in out
-        assert "deep-high" not in out
+        assert f"  {expected_cat}: {expected_model}" in out
+        for key in absent_keys:
+            assert key not in out
         assert cfg_path.read_text(encoding="utf-8") == raw
         if argv_prefix == ["--print"]:
             assert not (tmp_path / ".omodel-presets.json").exists()

@@ -264,7 +264,8 @@ commit.
   (decision #18) write both together too — config first — so the invariant holds on both surfaces;
   nothing else anywhere writes either file.
 - `session.py`: the headless core BOTH `app.py` and `cli.py` edit through (decision #18).
-  Module-level: `SUBKINDS`, `GPT_ONLY_AGENTS`, `ULTRAWORK_AGENTS`; `is_gpt_model(id)->bool`;
+  Module-level: `SUBKINDS`, `GPT_ONLY_AGENTS`, `ULTRAWORK_AGENTS`, `LEGACY_CATEGORY_ALIASES`,
+  `RETIRED_AGENT_REPLACEMENTS`; `canonicalize_categories(categories)->bool`; `is_gpt_model(id)->bool`;
   `subkinds_for(name, harness="opencode")->tuple` (`()` under native); `is_no_variant(v)->bool`; `coerce_dict(parent, key)->dict`;
   `gpt_only(target)->bool`; `target_label(target)->str`; `split_target(target)->tuple|None`
   (shape only — existence is `Session.is_known`); `managed_root(cfg, harness="opencode")->dict` (re-export of
@@ -351,7 +352,7 @@ commit.
   object rule rather than importing it (drift there can only mis-draw the `●`; see DESIGN §presets.py).
 
 ## Bundled data (generated — do not hand-edit; regenerate with `--refresh-omo`)
-- `data/omo-suggestions.json` — 11 agents, 8 categories, plus `native: {agents, categories}`
+- `data/omo-suggestions.json` — 10 agents, 5 categories, plus `native: {agents, categories}`
   (OmO Native's chains from senpi-task; absent from a pre-5.0 omo). Consume via
   `suggestions.load()` / `.for_harness()`.
   **The omo version/commit is not pinned here** — a weekly CI job refreshes this file from omo's

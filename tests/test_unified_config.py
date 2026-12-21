@@ -813,17 +813,45 @@ def _run_cli(argv) -> int:
 
 
 class TestCliOnAUnifiedConfig:
-    @pytest.mark.parametrize("retired", ["cat:deep-low", "cat:deep-high"])
-    def test_set_on_a_retired_category_names_its_replacement(self, tmp_path, capsys, retired):
-        """`cat:deep-low` and `cat:deep-high` collapsed back to `cat:deep` in omo 5.1.111; an
-        agent following an old guide is told the new key instead of just `unknown_target`."""
+    @pytest.mark.parametrize(("retired", "replacement"), [
+        ("cat:artistry", "cat:visual-engineering"),
+        ("cat:deep-low", "cat:deep"),
+        ("cat:deep-high", "cat:deep"),
+        ("cat:git", "cat:quick"),
+        ("cat:ultrabrain", "cat:deep"),
+        ("cat:writing", "cat:unspecified-low"),
+    ])
+    def test_set_on_a_retired_category_names_its_replacement(self, tmp_path, capsys, retired, replacement):
+        """Retired categories refuse as `unknown_target` with a message pointing to their canonical
+        replacement."""
         path = tmp_path / "omo.jsonc"
         _write(path, CLI_UNIFIED)
         assert _run_cli(["--harness", "opencode", "--config", str(path), "set", retired, "openai/gpt-5.5",
                          "--json"]) == cli.EXIT_REJECTED
         out = json.loads(capsys.readouterr().out)
         assert out["error"] == "unknown_target"
-        assert "cat:deep" in out["message"]
+        assert replacement in out["message"]
+
+    @pytest.mark.parametrize("target", ["agent:librarian", "agent:librarian.compaction"])
+    def test_set_on_retired_librarian_points_to_explore(self, tmp_path, capsys, target):
+        """`agent:librarian` was retired and merged into `agent:explore` in omo 5.1.170."""
+        path = tmp_path / "omo.jsonc"
+        _write(path, CLI_UNIFIED)
+        assert _run_cli(["--harness", "opencode", "--config", str(path), "set", target, "openai/gpt-5.5",
+                         "--json"]) == cli.EXIT_REJECTED
+        out = json.loads(capsys.readouterr().out)
+        assert out["error"] == "unknown_target"
+        assert "agent:explore" in out["message"]
+
+    def test_check_flags_leftover_librarian_and_points_to_explore(self, tmp_path, capsys):
+        path = tmp_path / "omo.jsonc"
+        _write(path, '{"[opencode]": {"agents": {"librarian": {"model": "openai/gpt-5.5"}}, "categories": {}}}\n')
+        assert _run_cli(["--harness", "opencode", "--config", str(path), "check", "--json"]) == cli.EXIT_REJECTED
+        out = json.loads(capsys.readouterr().out)
+        problems = [p for p in out["problems"] if p["target"] == "agent:librarian"]
+        assert len(problems) == 1
+        assert problems[0]["problem"] == "unknown_target"
+        assert "agent:explore" in problems[0]["message"]
 
     def test_show_reports_the_scope(self, tmp_path, capsys):
         for text, name, expected in ((UNIFIED, "omo.jsonc", "opencode"),

@@ -385,9 +385,12 @@ class TestBundledNativeData:
 
     def test_reviewer_agents_borrow_their_categories_chains(self):
         native = suggestions.load().for_harness("native")
-        assert len(native.categories) == 9
+        assert len(native.agents) == 6
+        assert "librarian" not in native.agents
+        assert len(native.categories) == 6
         assert "deep" in native.categories
-        assert "deep-low" not in native.categories and "deep-high" not in native.categories
+        for retired in ("artistry", "deep-low", "deep-high", "git", "ultrabrain", "writing"):
+            assert retired not in native.categories
 
         for name, body in native.agents.items():
             via = body.get("viaCategories")
@@ -1016,8 +1019,11 @@ def test_native_print_and_show_prose_canonicalize_retired_categories(native_env,
         "[native]": {
             "agents": {},
             "categories": {
-                "deep-high": {"model": "chatgpt-subscription/gpt-6.3-astra", "reasoning": "medium"},
+                "ultrabrain": {"model": "chatgpt-subscription/gpt-6.3-astra", "reasoning": "medium"},
                 "deep-low": {"model": "openai/gpt-6.2-astra", "reasoning": "low"},
+                "artistry": {"model": "opencode/claude-haiku-5-5", "reasoning": "high"},
+                "writing": {"model": "zai/glm-5.3", "reasoning": "low"},
+                "git": {"model": "deepseek/deepseek-flash", "reasoning": "off"},
             },
         },
     })
@@ -1030,5 +1036,42 @@ def test_native_print_and_show_prose_canonicalize_retired_categories(native_env,
         assert cli.main(argv) == 0
         out = capsys.readouterr().out
         assert "  deep: chatgpt-subscription/gpt-6.3-astra  variant=medium" in out
-        assert "deep-low" not in out and "deep-high" not in out
+        assert "  visual-engineering: opencode/claude-haiku-5-5  variant=high" in out
+        assert "  unspecified-low: zai/glm-5.3  variant=low" in out
+        assert "  quick: deepseek/deepseek-flash  variant=off" in out
+        for retired in ("ultrabrain", "deep-low", "artistry", "writing", "git"):
+            assert retired not in out
     assert native_env.read_text(encoding="utf-8") == raw
+
+
+def test_native_retired_librarian_is_not_aliased_and_points_to_explore(native_env, capsys):
+    raw = json.dumps({
+        "[opencode]": {"agents": {}, "categories": {}},
+        "[native]": {
+            "agents": {"librarian": {"model": "zai/glm-5.3", "reasoning": "low"}},
+            "categories": {},
+        },
+    })
+    native_env.write_text(raw, encoding="utf-8")
+
+    s = session.Session.build(str(native_env), harness="native")
+    assert "librarian" in s.managed["agents"]
+    assert "explore" not in s.managed["agents"]
+    assert s.is_dirty() is False
+
+    code, payload = _cli_json(
+        ["set", "agent:librarian", "zai/glm-5.3", "--harness", "native", "--config", str(native_env), "--json"],
+        capsys,
+    )
+    assert (code, payload["error"]) == (3, "unknown_target")
+    assert "agent:explore" in payload["message"]
+
+    code, check = _cli_json(
+        ["check", "--harness", "native", "--config", str(native_env), "--json"],
+        capsys,
+    )
+    assert code == 3
+    problems = [p for p in check["problems"] if p["target"] == "agent:librarian"]
+    assert len(problems) == 1
+    assert problems[0]["problem"] == "unknown_target"
+    assert "agent:explore" in problems[0]["message"]

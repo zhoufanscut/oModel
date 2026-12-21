@@ -5,6 +5,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Bundled suggestions now follow omo 5.1.170: `librarian` is retired (10 OpenCode agents, 6 Native
+  agents), `artistry`, `ultrabrain`, and `writing` are retired (5 OpenCode categories, 6 Native
+  categories), `visual-engineering` drops `gemini-4-argon`, and Native `main` adds `github-copilot`
+  and `opencode` providers for `gpt-6.1-sol`.
+- Configs and presets carrying retired `artistry`, `git`, `ultrabrain`, or `writing` category keys
+  now load under their canonical omo names (`visual-engineering`, `quick`, `deep`, and
+  `unspecified-low`) without marking the config unsaved, and CLI commands targeting them refuse
+  with a pointer to the replacement.
+- Leftover `agents.librarian` entries stay unaliased on load (matching omo's behavior so they do
+  not overwrite `agents.explore`); CLI refusals and `omodel check` now point `agent:librarian` to
+  `agent:explore`.
+
 ## [0.9.0] — 2026-12-14
 
 OmO Native (`native`) is now oModel's default harness across the TUI, CLI, and `Session.build`.

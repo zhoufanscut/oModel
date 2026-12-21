@@ -60,16 +60,30 @@ GPT_ONLY_AGENTS = frozenset({"hephaestus"})
 # `compaction` is valid on every agent. Hard-coded agent key, like `GPT_ONLY_AGENTS`, not a data field.
 ULTRAWORK_AGENTS = frozenset({"sisyphus"})
 
-# Retired category keys and the key omo reads them as. omo 5.0 had split `deep` into `deep-low`
-# and `deep-high`, and omo 5.1.111 (#16620 / PR #16627) collapsed both back into one `deep`
-# category. Either legacy spelling canonicalizes to `deep` on load — an explicit `deep` always
-# wins, and when both split keys appear without `deep`, the first in document order wins and the
-# later one is dropped (`omo-config-core/src/schema/legacy-category-names.ts`). We mirror that, so
-# a config or preset naming `deep-low` or `deep-high` lands on the target omo actually runs
-# instead of vanishing as an unknown one.
+# Retired category keys and the key omo reads them as (`omo-config-core/src/schema/
+# legacy-category-names.ts`). omo 5.1.111 (#16620 / PR #16627) collapsed `deep-low` and
+# `deep-high` back into `deep`; omo 5.1.170 (PR #17343 + PR #17350) retired `artistry`, `git`,
+# `ultrabrain`, and `writing`. Any legacy spelling canonicalizes on load — an explicit canonical
+# key always wins, and when multiple legacy keys map to the same canonical name without an
+# explicit one (e.g. `ultrabrain` beside `deep-low` / `deep-high`), the first in document order
+# wins and later ones are dropped. We mirror that, so a config or preset naming a retired category
+# lands on the target omo actually runs instead of vanishing as an unknown one.
 LEGACY_CATEGORY_ALIASES = {
+    "artistry": "visual-engineering",
     "deep-low": "deep",
     "deep-high": "deep",
+    "git": "quick",
+    "ultrabrain": "deep",
+    "writing": "unspecified-low",
+}
+
+# Retired builtin agents that omo does NOT alias on load (`senpi-task/src/agents/
+# omo-config-agents.ts` ignores leftover `agents.librarian` overrides rather than rewriting the
+# file or overriding `agents.explore`, PR #17345). Kept separate from `LEGACY_CATEGORY_ALIASES`
+# so configs and presets are never aliased on load, while CLI refusals and `omodel check` still
+# point callers to the replacement agent.
+RETIRED_AGENT_REPLACEMENTS = {
+    "librarian": "explore",
 }
 
 # OmO Native's main-session model: a target of its own, stored in omo's settings.json/state.json
@@ -324,9 +338,9 @@ class Session:
     saved_main_fp: str = field(init=False, default="")
 
     def __post_init__(self) -> None:
-        # Retired `deep-low` / `deep-high` are read as `deep`, as omo reads them. Before the
-        # baseline, so the rename alone never reads as unsaved (omo migrates the file itself on its
-        # next start).
+        # Retired category keys (LEGACY_CATEGORY_ALIASES) are read under their canonical names, as
+        # omo reads them. Before the baseline, so the rename alone never reads as unsaved (omo
+        # migrates the file itself on its next start).
         canonicalize_categories(self.managed.get("categories"))
         # Dirtiness baseline for the config: the serialization last written to (or loaded from)
         # disk. Dirtiness is COMPUTED against this, never a flag, so undoing back to the saved
