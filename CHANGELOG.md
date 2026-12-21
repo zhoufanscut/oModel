@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.9.1] — 2026-12-21
+
 ### Changed
 
 - Bundled suggestions now follow omo 5.1.170: `librarian` is retired (10 OpenCode agents, 6 Native
