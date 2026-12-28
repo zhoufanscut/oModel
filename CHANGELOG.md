@@ -5,6 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- Bundled suggestions now follow omo 5.1.200: `claude-opus-5-6` becomes the current Opus ahead
+  of `claude-opus-5-5` across OpenCode (`sisyphus`, `oracle`, `prometheus`, `metis`, `momus`,
+  `visual-engineering`, `unspecified-high`) and Native (`plan-consultant`, `plan-reviewer`,
+  `omo-native-code-reviewer`, `omo-native-gate-reviewer`, `visual-engineering`,
+  `unspecified-high`), and replaces `claude-opus-5-5` at the head of Native `main`.
+
 ## [0.9.1] — 2026-12-21
 
 ### Changed

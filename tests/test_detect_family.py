@@ -60,6 +60,7 @@ class TestDetectFamilyParity:
             ("k2p5", "kimi-thinking", (), ()),
             # claude-opus is ordered BEFORE claude-non-opus (more specific wins).
             ("claude-opus-4-7", "claude-opus", ("max",), ()),
+            ("claude-opus-5-6", "claude-opus", ("max",), ()),
             ("claude-sonnet-4-6", "claude-non-opus", (), ("max",)),
             ("gpt-5.5", "gpt-5", ("xhigh",), ()),
             # omo 5.0 gave glm a `max` rung (it had none through 4.19).
