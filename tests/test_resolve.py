@@ -933,6 +933,60 @@ class TestClaudeLineGuard:
         res = Resolver.build(_make_catalog(["p/claude-opus-4-6", "p/claude-opus-4-8"]), sugg)
         assert res._same_line_match("claude-opus-4-7") == "claude-opus-4-8"
 
+    def test_opus_5_6_chain_deferral_and_main_fallback(self, sugg):
+        """omo 5.1.200 puts claude-opus-5-6 ahead of claude-opus-5-5 in agent/category chains
+        and replaces 5-5 with 5-6 in Native `main`."""
+        single_rung = {
+            "fallbackChain": [
+                {"providers": ["anthropic-subscription", "opencode"], "model": "claude-opus-5-6", "variant": "medium"},
+            ],
+        }
+        paired_rungs = {
+            "fallbackChain": [
+                {"providers": ["anthropic", "github-copilot", "opencode"], "model": "claude-opus-5-6", "variant": "max"},
+                {"providers": ["anthropic", "github-copilot", "opencode"], "model": "claude-opus-5-5", "variant": "max"},
+            ],
+        }
+
+        only_55 = _make_catalog([
+            "opencode/claude-opus-5-5",
+            "opencode/gpt-5.6-sol",
+            "anthropic-subscription/claude-opus-5-5",
+        ])
+        res_55 = Resolver.build(only_55, sugg)
+        with patch.object(res_55, "_requirement_for", return_value=single_rung):
+            rows = res_55.candidates("main")
+        assert [(r["provider"], r["model"], r["variant"], r["substitute_for"], r["warn"]) for r in rows] == [
+            ("anthropic-subscription", "claude-opus-5-5", "medium", "claude-opus-5-6", []),
+            ("opencode", "claude-opus-5-5", "medium", "claude-opus-5-6", []),
+        ]
+
+        with patch.object(res_55, "_requirement_for", return_value=paired_rungs):
+            rows = res_55.candidates("agent:sisyphus")
+        assert [(r["provider"], r["model"], r["variant"], r["substitute_for"], r["warn"]) for r in rows] == [
+            ("anthropic-subscription", "claude-opus-5-5", "max", None, []),
+            ("opencode", "claude-opus-5-5", "max", None, []),
+        ]
+
+        both = _make_catalog([
+            "opencode/claude-opus-5-6",
+            "opencode/claude-opus-5-5",
+            "opencode/gpt-5.6-sol",
+            "github-copilot/claude-opus-5.6",
+            "anthropic/claude-opus-5-6-20261221",
+            "anthropic/claude-opus-5-5",
+        ])
+        res_both = Resolver.build(both, sugg)
+        with patch.object(res_both, "_requirement_for", return_value=paired_rungs):
+            rows = res_both.candidates("agent:sisyphus")
+        assert [(r["provider"], r["model"], r["variant"], r["substitute_for"], r["warn"]) for r in rows] == [
+            ("github-copilot", "claude-opus-5.6", "max", None, []),
+            ("anthropic", "claude-opus-5-6-20261221", "max", None, []),
+            ("opencode", "claude-opus-5-6", "max", None, []),
+            ("anthropic", "claude-opus-5-5", "max", None, []),
+            ("opencode", "claude-opus-5-5", "max", None, []),
+        ]
+
 
 class TestGpt6LineGuard:
     """GPT-6 models span four detect_family entries (`gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.2`,

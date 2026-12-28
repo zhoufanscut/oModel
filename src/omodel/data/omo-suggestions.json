@@ -1,12 +1,21 @@
 {
   "meta": {
-    "omoVersion": "5.1.170",
-    "omoCommit": "470ac13c20843b4e870bbb8f5bea02705919c864",
-    "generatedAt": "2026-12-21T06:16:09.577Z"
+    "omoVersion": "5.1.200",
+    "omoCommit": "67a29131763e2cbfc677251b9434bd7d0b960df8",
+    "generatedAt": "2026-12-28T06:16:12.209Z"
   },
   "agents": {
     "sisyphus": {
       "fallbackChain": [
+        {
+          "providers": [
+            "anthropic",
+            "github-copilot",
+            "opencode"
+          ],
+          "model": "claude-opus-5-6",
+          "variant": "max"
+        },
         {
           "providers": [
             "anthropic",
@@ -131,6 +140,15 @@
           ],
           "model": "gemini-3.1-pro",
           "variant": "high"
+        },
+        {
+          "providers": [
+            "anthropic",
+            "github-copilot",
+            "opencode"
+          ],
+          "model": "claude-opus-5-6",
+          "variant": "max"
         },
         {
           "providers": [
@@ -265,6 +283,15 @@
             "github-copilot",
             "opencode"
           ],
+          "model": "claude-opus-5-6",
+          "variant": "max"
+        },
+        {
+          "providers": [
+            "anthropic",
+            "github-copilot",
+            "opencode"
+          ],
           "model": "claude-opus-5-5",
           "variant": "max"
         },
@@ -315,6 +342,15 @@
             "github-copilot",
             "opencode"
           ],
+          "model": "claude-opus-5-6",
+          "variant": "max"
+        },
+        {
+          "providers": [
+            "anthropic",
+            "github-copilot",
+            "opencode"
+          ],
           "model": "claude-opus-5-5",
           "variant": "max"
         },
@@ -357,6 +393,15 @@
           ],
           "model": "gpt-6.3-astra",
           "variant": "high"
+        },
+        {
+          "providers": [
+            "anthropic",
+            "github-copilot",
+            "opencode"
+          ],
+          "model": "claude-opus-5-6",
+          "variant": "max"
         },
         {
           "providers": [
@@ -524,6 +569,16 @@
             "opencode"
           ],
           "model": "claude-fable-5-1",
+          "variant": "max"
+        },
+        {
+          "providers": [
+            "anthropic",
+            "anthropic-api",
+            "github-copilot",
+            "opencode"
+          ],
+          "model": "claude-opus-5-6",
           "variant": "max"
         },
         {
@@ -753,6 +808,16 @@
     },
     "unspecified-high": {
       "fallbackChain": [
+        {
+          "providers": [
+            "anthropic",
+            "anthropic-api",
+            "github-copilot",
+            "opencode"
+          ],
+          "model": "claude-opus-5-6",
+          "variant": "medium"
+        },
         {
           "providers": [
             "anthropic",
@@ -1259,6 +1324,16 @@
               "github-copilot",
               "opencode"
             ],
+            "model": "claude-opus-5-6",
+            "variant": "max"
+          },
+          {
+            "providers": [
+              "anthropic-subscription",
+              "anthropic",
+              "github-copilot",
+              "opencode"
+            ],
             "model": "claude-opus-5-5",
             "variant": "max"
           },
@@ -1306,6 +1381,16 @@
               "github-copilot",
               "opencode"
             ],
+            "model": "claude-opus-5-6",
+            "variant": "max"
+          },
+          {
+            "providers": [
+              "anthropic-subscription",
+              "anthropic",
+              "github-copilot",
+              "opencode"
+            ],
             "model": "claude-opus-5-5",
             "variant": "max"
           },
@@ -1337,6 +1422,17 @@
       },
       "omo-native-code-reviewer": {
         "fallbackChain": [
+          {
+            "providers": [
+              "anthropic-subscription",
+              "anthropic",
+              "anthropic-api",
+              "github-copilot",
+              "opencode"
+            ],
+            "model": "claude-opus-5-6",
+            "variant": "medium"
+          },
           {
             "providers": [
               "anthropic-subscription",
@@ -1532,6 +1628,17 @@
               "github-copilot",
               "opencode"
             ],
+            "model": "claude-opus-5-6",
+            "variant": "high"
+          },
+          {
+            "providers": [
+              "anthropic-subscription",
+              "anthropic",
+              "anthropic-api",
+              "github-copilot",
+              "opencode"
+            ],
             "model": "claude-opus-5-5",
             "variant": "high"
           },
@@ -1585,6 +1692,17 @@
               "opencode"
             ],
             "model": "claude-fable-5-1",
+            "variant": "max"
+          },
+          {
+            "providers": [
+              "anthropic-subscription",
+              "anthropic",
+              "anthropic-api",
+              "github-copilot",
+              "opencode"
+            ],
+            "model": "claude-opus-5-6",
             "variant": "max"
           },
           {
@@ -1849,6 +1967,17 @@
               "github-copilot",
               "opencode"
             ],
+            "model": "claude-opus-5-6",
+            "variant": "medium"
+          },
+          {
+            "providers": [
+              "anthropic-subscription",
+              "anthropic",
+              "anthropic-api",
+              "github-copilot",
+              "opencode"
+            ],
             "model": "claude-opus-5-5",
             "variant": "medium"
           },
@@ -1884,7 +2013,7 @@
             "github-copilot",
             "opencode"
           ],
-          "model": "claude-opus-5-5",
+          "model": "claude-opus-5-6",
           "variant": "medium"
         },
         {
