@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.9.2] — 2026-12-28
+
 ### Changed
 
 - Bundled suggestions now follow omo 5.1.200: `claude-opus-5-6` becomes the current Opus ahead
